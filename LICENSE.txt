@@ -1,0 +1,24 @@
+﻿RINREADPDF PRO v3.9 — THỎA THUẬN BẢN QUYỀN & SỬ DỤNG PHẦN MỀM
+===============================================================================
+Bản quyền: Copyright © Tiến Phạm
+Đơn vị:    Ban Quản lý dự án đầu tư xây dựng công trình Nông nghiệp TP. Đồng Nai
+GitHub:    https://github.com/duytien19952009-byte/RinReadPDF-Pro
+Facebook:  https://www.facebook.com/rinnpham.81/
+Ủng hộ:    MB Bank — STK: 6696669669 (Tiến Phạm)
+===============================================================================
+
+1. PHẠM VI SỬ DỤNG
+   Phần mềm RinReadPDF Pro v3.9 được phát hành mã nguồn mở phục vụ công tác đọc,
+   chỉnh sửa, làm phẳng, ký số USB Token / VGCA, in ấn và chuyển đổi tài liệu
+   PDF cho cá nhân và cơ quan, đơn vị.
+
+2. QUYỀN TÁC GIẢ
+   Mọi quyền sở hữu trí tuệ đối với mã nguồn, giao diện và bộ nhận diện logo
+   RinReadPDF thuộc về tác giả Tiến Phạm.
+
+3. BẢO MẬT & GEMINI API KEY
+   - Phần mềm KHÔNG nhúng sẵn bất kỳ Gemini API Key nào trong mã nguồn.
+   - Mọi thao tác đọc, chỉnh sửa, in ấn và ký số USB Token xử lý cục bộ trên máy.
+   - Khi sử dụng tính năng AI (Word AI, Excel AI, PowerPoint AI, OCR Gemini),
+     người dùng tự nhập Gemini API Key cá nhân (mặc định chỉ giữ tạm trong RAM
+     phiên hiện tại và tự xóa sạch khi đóng ứng dụng).

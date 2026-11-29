@@ -1,0 +1,37 @@
+﻿===============================================================================
+  HƯỚNG DẪN ĐÓNG GÓI BỘ CÀI ĐẶT (SETUP.EXE) & ĐẨY MÃ NGUỒN LÊN GITHUB
+  RinReadPDF Pro v3.9 — GitHub: https://github.com/duytien19952009-byte/RinReadPDF-Pro
+===============================================================================
+
+1. CẤU TRÚC THƯ MỤC GÓI PHÂN PHỐI
+   ├── BUILD_SETUP_1CLICK.bat         -> Nháy đúp để tạo Bộ cài đặt (setup.exe) trên máy bạn
+   ├── BUILD_PORTABLE_EXE.bat         -> Nháy đúp để tạo bản chạy ngay 1 file (Portable)
+   ├── PUSH_TO_GITHUB_1CLICK.bat      -> Nháy đúp để đẩy mã nguồn lên https://github.com/duytien19952009-byte/RinReadPDF-Pro
+   ├── .github/workflows/             -> GitHub tự động kiểm tra lỗi & build sẵn setup.exe!
+   ├── .gitignore                     -> Chặn đẩy nhầm API Key, file cấu hình & thư mục build
+   ├── src/rinreadpdf_app.py          -> Mã nguồn hoàn chỉnh v3.9 (đã gỡ 100% API Key)
+   ├── assets/                        -> Logo (.ico/.png/.svg) & ảnh bìa Setup Wizard (.bmp)
+   ├── installer/RinReadPDF_Setup.iss -> Kịch bản Inno Setup 6 chuẩn Windows 10/11
+   ├── tools/                         -> Bộ cài 1-Click Driver USB Token / VGCA / VNPT-CA
+   └── README.md / LICENSE.txt / requirements.txt
+
+2. ĐẨY LÊN GITHUB & ĐỂ GITHUB TỰ BUILD SETUP.EXE (NHANH NHẤT — KHÔNG CẦN CÀI INNO SETUP)
+   Bước 1: Truy cập https://github.com/new (đăng nhập tài khoản duytien19952009-byte)
+           Tạo repository mới tên:  RinReadPDF-Pro  (chọn Public, KHÔNG tick Add README).
+   Bước 2: Giải nén gói ZIP này ra thư mục không dấu (VD: C:\RinReadPDF-Pro).
+   Bước 3: Nháy đúp file  PUSH_TO_GITHUB_1CLICK.bat
+           (Script tự kiểm tra không lộ API Key, đẩy code lên main và gắn tag v3.9.0).
+   Bước 4: Mở https://github.com/duytien19952009-byte/RinReadPDF-Pro/actions -> đợi khoảng 3 phút, GitHub tự build xong và đăng
+           trực tiếp file  Setup_RinReadPDF_Pro_v3.9.exe  trong mục Releases!
+
+3. TỰ ĐÓNG GÓI BỘ CÀI ĐẶT SETUP.EXE TRỰC TIẾP TRÊN MÁY WINDOWS CỦA BẠN
+   - Nháy đúp  BUILD_SETUP_1CLICK.bat
+   - Kết quả trong thư mục dist\:
+       • dist\Setup_RinReadPDF_Pro_v3.9.exe         (1 file setup duy nhất)
+       • dist\RinReadPDF_Pro_v3.9_SetupPackage\    (Thư mục Bộ cài đặt đầy đủ)
+
+4. CÁCH NHẬP GEMINI API KEY KHI CẦN DÙNG TÍNH NĂNG AI
+   - Khi bấm bất kỳ chức năng AI nào (Word AI, Excel AI, PowerPoint AI, OCR Gemini),
+     hộp thoại nhập Key sẽ tự động bật lên để bạn dán API Key cá nhân.
+   - Mặc định ô "Chỉ giữ Key trong phiên làm việc này" được tick sẵn (tắt app là
+     tự xóa sạch Key). Bạn cũng có thể bấm nút "Xóa Key" bất cứ lúc nào trong Ctrl+K.
