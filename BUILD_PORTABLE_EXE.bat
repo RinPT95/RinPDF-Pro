@@ -1,0 +1,31 @@
+@echo off
+chcp 65001 >nul
+title Dong Goi Ban Portable 1 File Duy Nhat - RinPDF Pro v5.2.0
+cd /d "%~dp0"
+
+taskkill /F /IM RinPDF.exe >nul 2>&1
+python -m pip install --prefer-binary -r requirements.txt
+python -m PyInstaller --noconfirm --onefile --windowed ^
+  --name "RinPDF" ^
+  --icon "assets\rinpdf_logo.ico" ^
+  --add-data "assets\rinpdf_logo.ico;." ^
+  --distpath "dist" ^
+  --workpath "build_work_portable" ^
+  --collect-all webview ^
+  --collect-all pythonnet ^
+  --collect-all clr_loader ^
+  --collect-all fitz ^
+  --collect-all pdf2docx ^
+  --collect-all docx ^
+  --hidden-import "cv2" ^
+  --hidden-import "numpy" ^
+  --hidden-import "openpyxl" ^
+  --hidden-import "pptx" ^
+  --hidden-import "win32com.client" ^
+  --hidden-import "pythoncom" ^
+  src\rinpdf_app.py
+
+echo.
+echo [HOAN TAT] Ban chay 1 file duy nhat tai: dist\RinPDF.exe
+explorer "%~dp0dist"
+pause
