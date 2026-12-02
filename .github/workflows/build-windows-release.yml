@@ -1,0 +1,165 @@
+name: Build & Release RinPDF Pro Windows Installer
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine Release Version dynamically
+        id: ver
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref }}"
+          $v = ""
+          if ($ref -like "refs/tags/v*") {
+            $v = $ref.Substring("refs/tags/v".Length).Trim()
+          }
+          if (-not $v) {
+            $m = Select-String -Path "src\rinpdf_app.py" -Pattern 'APP_VERSION\s*=\s*"([0-9]+(?:\.[0-9]+)*)' | Select-Object -First 1
+            if ($m) { $v = $m.Matches[0].Groups[1].Value } else { $v = "5.2.1" }
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Detected RinPDF Pro build version: v$v" -ForegroundColor Cyan
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js (for JS syntax check)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install --prefer-binary -r requirements.txt
+
+      - name: Audit Python Syntax, Self-Test, JS Syntax & Secret Leak Check
+        shell: pwsh
+        run: |
+          python -W error::SyntaxWarning -m py_compile src\rinpdf_app.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          python src\rinpdf_app.py --selftest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          $pyScript = @'
+          import re
+          s = open("src/rinpdf_app.py", encoding="utf-8").read()
+          assert not re.search(r"AIzaSy[0-9A-Za-z_-]{20,}", s), "Found accidental AIzaSy key leak!"
+          m_html = re.search(r'HTML_TEMPLATE = r"""(.*?)"""', s, re.S)
+          assert m_html, "HTML_TEMPLATE not found"
+          html_part = m_html.group(1)
+          assert ">Cộng đồng<" not in html_part, "Duplicate community button found"
+          m_js = re.search(r"<script>(.*?)</script>", html_part, re.S)
+          assert m_js, "script block not found"
+          open("_js_check.js", "w", encoding="utf-8").write(m_js.group(1))
+          print("Extracted JS:", len(m_js.group(1).splitlines()), "lines")
+          '@
+          $pyScript | python -
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          node --check _js_check.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item _js_check.js -Force
+          Write-Host "ALL RinPDF Pro v${{ steps.ver.outputs.version }} SYNTAX, SELFTEST & SECURITY CHECKS PASSED!" -ForegroundColor Green
+
+      - name: Build RinPDF (--onedir) via PyInstaller
+        shell: cmd
+        run: |
+          python -m PyInstaller --noconfirm --onedir --windowed ^
+            --name "RinPDF" ^
+            --icon "assets\rinpdf_logo.ico" ^
+            --add-data "assets\rinpdf_logo.ico;." ^
+            --distpath "build_stage" ^
+            --workpath "build_work" ^
+            --collect-all webview ^
+            --collect-all pythonnet ^
+            --collect-all clr_loader ^
+            --collect-all pymupdf ^
+            --collect-all fitz ^
+            --collect-all pdf2docx ^
+            --collect-all docx ^
+            --collect-all google.genai ^
+            --hidden-import "google.genai" ^
+            --hidden-import "google.genai.types" ^
+            --hidden-import "httpx" ^
+            --hidden-import "pydantic" ^
+            --hidden-import "cv2" ^
+            --hidden-import "numpy" ^
+            --hidden-import "openpyxl" ^
+            --hidden-import "pptx" ^
+            --hidden-import "win32com.client" ^
+            --hidden-import "pythoncom" ^
+            src\rinpdf_app.py
+
+      - name: Build Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe via Inno Setup 6
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc -and (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          Write-Host "Using Inno Setup Compiler: $iscc (Version: $v)"
+          & $iscc "/DMyAppVersion=$v" "installer\RinPDF_Setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          $setupExe = "dist\Setup_RinPDF_Pro_v$v.exe"
+          $relDir = "dist\RinPDF_Pro_v${v}_SetupPackage"
+          $relZip = "dist\RinPDF_Pro_v${v}_SetupPackage_Win64.zip"
+          New-Item -ItemType Directory -Force -Path "$relDir\assets", "$relDir\tools" | Out-Null
+          Copy-Item $setupExe "$relDir\setup.exe" -Force
+          Copy-Item "assets\*" "$relDir\assets\" -Recurse -Force
+          Copy-Item "tools\*" "$relDir\tools\" -Recurse -Force
+          Copy-Item "HuongDan_CaiDat.txt", "LICENSE.txt" "$relDir\" -Force
+          Compress-Archive -Path "$relDir\*" -DestinationPath $relZip -Force
+
+          $h1 = (Get-FileHash $setupExe -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash $relZip -Algorithm SHA256).Hash
+          @(
+            "$h1  Setup_RinPDF_Pro_v$v.exe",
+            "$h2  RinPDF_Pro_v${v}_SetupPackage_Win64.zip"
+          ) | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding UTF8
+
+      - name: Upload Installer & Setup Package Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: RinPDF-Pro-v${{ steps.ver.outputs.version }}-Windows-Installer
+          path: |
+            dist\Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe
+            dist\RinPDF_Pro_v${{ steps.ver.outputs.version }}_SetupPackage_Win64.zip
+            dist\SHA256SUMS.txt
+
+      - name: Publish GitHub Release (when pushing tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "RinPDF Pro v${{ steps.ver.outputs.version }} — Windows Installer"
+          generate_release_notes: true
+          files: |
+            dist\Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe
+            dist\RinPDF_Pro_v${{ steps.ver.outputs.version }}_SetupPackage_Win64.zip
+            dist\SHA256SUMS.txt
