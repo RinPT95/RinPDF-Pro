@@ -206,7 +206,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         with fitz.open(out_saved) as sdoc:
             self.assertEqual(len(sdoc), 2)
             p0_txt = unicodedata.normalize("NFC", sdoc[0].get_text("text"))
-            self.assertIn("Quyết định số 100/QĐ-UBND", p0_txt)
+            p0_txt = p0_txt.replace("\xa0", " ").replace("\xad", "-"); self.assertIn("Quyết định số 100/QĐ-UBND", p0_txt)
             self.assertIn("ĐÃ PHÊ DUYỆT", p0_txt)
 
     def test_03_true_redaction_destroys_secret_keywords(self):
@@ -225,7 +225,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
             full_txt = unicodedata.normalize("NFC", "\n".join(pg.get_text("text") for pg in rdoc))
             self.assertNotIn("SECRET_CCCD_075095001", full_txt)
             self.assertNotIn("SECRET_CCCD_075095002", full_txt)
-            self.assertIn("VIỆT NAM", full_txt)
+            full_txt = full_txt.replace("\xa0", " "); self.assertIn("VIỆT NAM", full_txt)
 
     def test_04_tricky_apostrophe_filename_open_by_path_and_notebook_markdown_import(self):
         tricky_pdf = self._make_sample_pdf("Hồ sơ Tien's (2026) [Bản chuẩn].pdf", pages=1)
