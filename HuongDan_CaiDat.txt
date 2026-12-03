@@ -1,0 +1,50 @@
+=============================================================================
+  RINPDF PRO v5.2.1 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH
+  Copyright (c) Tiến Phạm - BQLDA ĐTXD công trình Nông nghiệp TP. Đồng Nai
+  Facebook : https://www.facebook.com/rinnpham.81/
+  GitHub   : https://github.com/RinPT95/RinReadPDF-Pro
+  Ủng hộ   : MB Bank — STK 6696669669 (Tiến Phạm)
+=============================================================================
+
+1. CHẠY THỬ NGAY TRÊN MÁY (1-CLICK):
+   - Nháy đúp tệp CHAY_THU_RINPDF_1CLICK.bat để kiểm thử tự động & mở ứng dụng.
+
+2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.2.1.exe):
+   - Nháy đúp tệp BUILD_SETUP_1CLICK.bat (tự cài thư viện + Inno Setup 6 nếu thiếu).
+   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.2.1.exe và dist\RinPDF_Pro_v5.2.1_SetupPackage_Win64.zip.
+
+3. ĐẨY LÊN GITHUB & TỰ ĐỘNG BUILD BỘ CÀI QUA GITHUB ACTIONS:
+   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.2.1.
+   - Sau ~4 phút, vào mục Releases -> v5.2.1 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.2.1.exe.
+
+4. ĐIỂM MỚI NỔI BẬT TRÊN BẢN v5.2.1 PRO:
+   - Thanh tiêu đề 1 hàng tối giản hơn (bỏ nút Cộng đồng trùng lặp, gộp gọn trong nút '?').
+   - Hộp thoại In PDF chuyên sâu: thêm khổ giấy F4 (215x330mm), B4, B5, Đóng sách Booklet,
+     kẻ viền trang, Lề & Chừa đóng gáy (mm), Đảo ngược độc lập, 150-600 DPI, Tiết kiệm mực Eco,
+     Tăng tương phản scan mờ, Chân trang nhanh & Xuất PDF chuẩn in.
+   - Ký số USB Token phần cứng dạng thẻ trực quan: kiểm tra trực tiếp Win32 WinSCard + ATR,
+     tuyệt đối không tự hiển thị thông tin giả khi chưa cắm USB, tự quét trong 2 giây khi cắm.
+   - 22 Động cơ lõi xử lý Realtime (Prefetch đa luồng, 128-slot LRU, Dọn RAM GC) + nút Ẩn/Hiện.
+   - Mở rộng kho phông chữ Tiếng Việt lên 43 phông (Hành chính, Hiện đại Việt hóa, Bảng số, Thư pháp).
+
+5. SỬ DỤNG TÍNH NĂNG AI (XUẤT WORD / EXCEL / POWERPOINT / OCR AI):
+   - RinPDF không lưu sẵn API Key cứng để bảo mật mã nguồn mở.
+   - Mở Cài đặt (Ctrl+,) hoặc gọi bất kỳ chức năng AI nào -> dán Gemini API Key
+     miễn phí của bạn (tại https://aistudio.google.com/apikey) để sử dụng.
+
+6. BẢN VÁ QUAN TRỌNG v5.2.1 PRO (KÝ ĐIỆN TỬ & KHỞI CHẠY ỔN ĐỊNH):
+   - Sửa triệt để lỗi mất trang khi Ký số điện tử (tự chuẩn hóa PDF 1.5+ XRef Stream,
+     phân tích từ điển PDF cân bằng /Annots & /AcroForm, hậu kiểm render trước khi ghi).
+   - Nâng cấp Ký tên tay & Chèn ảnh con dấu: thêm chế độ Chọn vị trí trực quan 8 điểm góc
+     kèm nút chuyển trang, kéo đổi cỡ 4 góc, chống lỗi khung rỗng / mất vùng chọn.
+   - Sửa dứt điểm lỗi tắt ứng dụng xong không mở lại được (pagehide/unload beacon,
+     móc đóng sạch WebView2 và tự thu hồi tiến trình zombie trong Single-Instance).
+   - [v5.2.1] Sửa triệt để lỗi Self-Deadlock bộ đệm trang gây mất trắng khi cuộn/đổi chế độ xem.
+
+7. TÍNH NĂNG CẬP NHẬT TỰ ĐỘNG 1-CLICK (GITHUB AUTO-UPDATE v5.2.1):
+   - Khi mở RinPDF Pro, phần mềm tự kiểm tra phiên bản mới tại:
+     https://github.com/RinPT95/RinReadPDF-Pro/releases
+   - Nếu có bản mới, nút màu xanh [Cập nhật vX.Y.Z] sẽ tự hiện ở góc trên bên phải.
+   - Bạn cũng có thể bấm menu [Trợ giúp -> Kiểm tra cập nhật phần mềm...] hoặc nút 🔄.
+   - Bấm [Tải & Cập nhật ngay] để phần mềm tự tải Setup_RinPDF_Pro_vX.Y.Z.exe,
+     tự chạy cài đặt nâng cấp và tự khởi động lại bản mới nhất.

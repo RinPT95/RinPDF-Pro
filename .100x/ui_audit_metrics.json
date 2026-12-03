@@ -1,0 +1,108 @@
+{
+  "console_errors": [],
+  "page_errors": [],
+  "http_5xx": [],
+  "screenshots": [
+    "01_home_light_1440x900.png",
+    "02_home_dark_1440x900.png",
+    "03_editor_annotations_light_1440x900.png",
+    "04_editor_annotations_dark_1440x900.png",
+    "05_organize_pages_grid_1440x900.png",
+    "06_print_booklet_export_1440x900.png",
+    "07_notebooklm_workspace_1440x900.png",
+    "08_settings_30_engines_dark_1440x900.png",
+    "09_laptop_convert_panel_1366x768.png",
+    "10_tablet_workspace_1024x768.png",
+    "11_mobile_viewport_390x844.png"
+  ],
+  "steps": [
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "01_home_light_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "02_home_dark_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "03_editor_annotations_light_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "04_editor_annotations_dark_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "05_organize_pages_grid_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "06_print_booklet_export_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "07_notebooklm_workspace_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "08_settings_30_engines_dark_1440x900"
+    },
+    {
+      "vw": 1366,
+      "vh": 768,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "09_laptop_convert_panel_1366x768"
+    },
+    {
+      "vw": 1024,
+      "vh": 768,
+      "docOverflowX": 34,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "10_tablet_workspace_1024x768"
+    },
+    {
+      "vw": 390,
+      "vh": 844,
+      "docOverflowX": 668,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "step": "11_mobile_viewport_390x844"
+    }
+  ]
+}
