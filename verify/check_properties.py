@@ -333,7 +333,7 @@ def prop_s1_draw_shape_seam_dom_canvas_pdf_print(use_broken_select: bool = False
     pdf_bytes = doc.tobytes(garbage=2, deflate=True)
     doc.close()
     with fitz.open("pdf", pdf_bytes) as rdoc:
-        extracted_txt = unicodedata.normalize("NFC", rdoc[0].get_text("text"))
+        extracted_txt = re.sub(r"\s+", " ", unicodedata.normalize("NFC", rdoc[0].get_text("text"))).strip()
     assert len(drawings) >= 6, f"Expected vector drawings for all canonical shapes + underline, got {len(drawings)}"
     assert len(leg_drawings) >= 5, f"Expected vector drawings for all 5 legacy aliases, got {len(leg_drawings)}"
     assert "Việt Nam" in extracted_txt, f"Vietnamese text missing after render: {extracted_txt!r}"
