@@ -1,0 +1,45 @@
+=============================================================================
+  RINPDF PRO v5.3.0 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH (2026 UI/UX & 100X)
+  Copyright (c) Tiến Phạm - BQLDA ĐTXD công trình Nông nghiệp TP. Đồng Nai
+  Facebook : https://www.facebook.com/rinnpham.81/
+  GitHub   : https://github.com/RinPT95/RinReadPDF-Pro
+  Ủng hộ   : MB Bank — STK 6696669669 (Tiến Phạm)
+=============================================================================
+
+1. CHẠY THỬ NGAY TRÊN MÁY (1-CLICK):
+   - Nháy đúp tệp CHAY_THU_RINPDF_1CLICK.bat để kiểm thử tự động & mở ứng dụng.
+
+2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.3.0.exe):
+   - Nháy đúp tệp BUILD_SETUP_1CLICK.bat (tự cài thư viện + Inno Setup 6 nếu thiếu).
+   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.3.0.exe và dist\RinPDF_Pro_v5.3.0_SetupPackage_Win64.zip.
+
+3. ĐẨY LÊN GITHUB & TỰ ĐỘNG BUILD BỘ CÀI QUA GITHUB ACTIONS:
+   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.3.0.
+   - Sau ~4 phút, vào mục Releases -> v5.3.0 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.3.0.exe.
+
+4. NÂNG CẤP ĐỘT PHÁ TRÊN BẢN v5.3.0 PRO (2026 UI/UX & TỐC ĐỘ MƯỢT 100X):
+   - Logo RP 3D Glass Cyan–Ruby mới tách phông nền 100% chuẩn RGBA bo góc squircle,
+     cùng chữ thương hiệu RinPDF hiển thị cân đối, sắc nét ở mọi kích thước cửa sổ & DPI.
+   - Giao diện Dark-First Deep Charcoal 2026 (#0B0E14/#131822/#1B2230), bộ 16 icon 3D
+     Glassmorphism nhẹ mượt, Adaptive Theme (Tối / Sáng / Theo hệ thống) và 3 chế độ
+     trang đọc bảo vệ mắt (Giấy gốc / Giấy ấm / Đảo tối) trên Thanh điều khiển kính mờ nổi.
+   - Tự động nhận diện & đồng bộ Tiếng Việt toàn hệ thống (Unicode NFC, NFD/CP1258,
+     VNI-Windows, TCVN3 .VnTime) trên cả giao diện lẫn mọi tệp PDF khác nhau.
+   - 3 bề mặt đồng bộ chung 1 Hàng đợi Batch Queue chạy nền: Không gian Bento Hub
+     với Smart 3D Dropzone, Khay tác vụ nhanh (System Tray Mini Bento Flyout / --tray-flyout)
+     và Menu chuột phải kính mờ không khung (Frameless Glass Context Menu chống tràn viền).
+   - Kiến trúc 100x chống giật lag & chống crash: hủy request thừa AbortController,
+     giải mã ảnh ngoài luồng chính img.decode(), ảo hóa danh sách trang IntersectionObserver,
+     điều tiết vẽ Canvas requestAnimationFrame và giới hạn bộ đệm trang an toàn 96MB RAM.
+   - Tối ưu mục "Cập nhật phần mềm" và lịch sử cập nhật rút gọn 1 dòng dễ quét mắt.
+
+5. SỬ DỤNG TÍNH NĂNG AI (XUẤT WORD / EXCEL / POWERPOINT / OCR AI):
+   - RinPDF không lưu sẵn API Key cứng để bảo mật mã nguồn mở.
+   - Mở Cài đặt (Ctrl+,) hoặc gọi bất kỳ chức năng AI nào -> dán Gemini API Key
+     cá nhân của bạn (tại https://aistudio.google.com/app/api-keys) để sử dụng.
+
+6. CẬP NHẬT PHẦN MỀM 1-CLICK (GITHUB AUTO-UPDATE):
+   - Khi mở RinPDF Pro, phần mềm tự kiểm tra phiên bản mới tại:
+     https://github.com/RinPT95/RinReadPDF-Pro/releases
+   - Bấm nút [Cập nhật phần mềm] trên thanh tiêu đề hoặc menu [Trợ giúp -> Cập nhật phần mềm]
+     để tự tải Setup_RinPDF_Pro_vX.Y.Z.exe, tự nâng cấp và khởi động lại bản mới nhất.
