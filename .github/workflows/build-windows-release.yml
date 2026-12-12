@@ -1,0 +1,229 @@
+name: Build & Release RinPDF Pro Windows Installer
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Determine Release Version dynamically
+        id: ver
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref }}"
+          $v = ""
+          if ($ref -like "refs/tags/v*") {
+            $v = $ref.Substring("refs/tags/v".Length).Trim()
+          }
+          if (-not $v) {
+            $m = Select-String -Path "src\rinpdf_app.py" -Pattern 'APP_VERSION\s*=\s*"([0-9]+(?:\.[0-9]+)*)' | Select-Object -First 1
+            if ($m) { $v = $m.Matches[0].Groups[1].Value } else { $v = "5.4.1" }
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Detected RinPDF Pro build version: v$v" -ForegroundColor Cyan
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js (for JS syntax check)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install --prefer-binary -r requirements.txt
+
+      - name: Audit Python Syntax, Self-Test, JS Syntax & Secret Leak Check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Write-Host ">>> [1/5] Checking Python syntax..." -ForegroundColor Cyan
+          python -W error::SyntaxWarning -m py_compile src\rinpdf_app.py src\rinpdf_i18n.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          Write-Host ">>> [2/5] Running RinPDF --selftest..." -ForegroundColor Cyan
+          python src\rinpdf_app.py --selftest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          if (Test-Path "verify\check_properties.py") {
+            Write-Host ">>> [3/5] Running 100x formal properties & mutation gate..." -ForegroundColor Cyan
+            python verify\check_properties.py
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          if (Test-Path "tests\test_rinpdf_100x.py") {
+            Write-Host ">>> [4/5] Running unit & integration test suite..." -ForegroundColor Cyan
+            python -m unittest discover -s tests -p "test_*.py" -v
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
+          Write-Host ">>> [5/5] Running secret scan & JS syntax check..." -ForegroundColor Cyan
+          $pyScript = @'
+          import re
+          s = open("src/rinpdf_app.py", encoding="utf-8").read()
+          assert not re.search(r"AIzaSy[0-9A-Za-z_-]{20,}", s), "Found accidental AIzaSy key leak!"
+          assert not re.search(r"AQ\.[0-9A-Za-z_.-]{35,}", s), "Found accidental AQ. key leak!"
+          m_html = re.search(r'HTML_TEMPLATE = r"""(.*?)"""', s, re.S)
+          assert m_html, "HTML_TEMPLATE not found"
+          html_part = m_html.group(1)
+          assert ">Cộng đồng<" not in html_part, "Duplicate community button found"
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html_part, re.S)
+          assert scripts, "script block not found"
+          joined_js = "\n;\n".join(scripts)
+          open("_js_check.js", "w", encoding="utf-8").write(joined_js)
+          print("Extracted JS blocks:", len(scripts), "lines:", len(joined_js.splitlines()))
+          '@
+          $pyScript | python -
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          node --check _js_check.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item _js_check.js -Force -ErrorAction SilentlyContinue
+          Write-Host "ALL RinPDF Pro v${{ steps.ver.outputs.version }} SYNTAX, SELFTEST, 100X PROPERTIES & SECURITY CHECKS PASSED!" -ForegroundColor Green
+
+      - name: Build RinPDF (--onedir) via PyInstaller
+        shell: cmd
+        run: |
+          python -m PyInstaller --noconfirm --onedir --windowed ^
+            --name "RinPDF" ^
+            --icon "assets\rinpdf_logo.ico" ^
+            --add-data "assets\rinpdf_logo.ico;." ^
+            --add-data "assets\rinpdf_logo.png;." ^
+            --add-data "assets\rinpdf_logo.svg;." ^
+            --distpath "build_stage" ^
+            --workpath "build_work" ^
+            --collect-all webview ^
+            --collect-all pythonnet ^
+            --collect-all clr_loader ^
+            --collect-all pymupdf ^
+            --collect-all fitz ^
+            --collect-all pdf2docx ^
+            --collect-all docx ^
+            --collect-all google.genai ^
+            --hidden-import "google.genai" ^
+            --hidden-import "google.genai.types" ^
+            --hidden-import "httpx" ^
+            --hidden-import "httpx2" ^
+            --hidden-import "pydantic" ^
+            --hidden-import "cv2" ^
+            --hidden-import "numpy" ^
+            --hidden-import "openpyxl" ^
+            --hidden-import "pptx" ^
+            --hidden-import "win32com.client" ^
+            --paths "src" ^
+            --hidden-import "rinpdf_i18n" ^
+            --hidden-import "pythoncom" ^
+            src\rinpdf_app.py
+
+      - name: Bundle VC++ Runtime DLLs & Verify Frozen Python DLL Integrity
+        shell: pwsh
+        run: |
+          $stageDir = "build_stage\RinPDF"
+          $internalDir = "$stageDir\_internal"
+          if (-not (Test-Path "$stageDir\RinPDF.exe")) {
+            Write-Error "Missing $stageDir\RinPDF.exe!"
+            exit 1
+          }
+          if (-not (Test-Path $internalDir)) {
+            Write-Error "Missing PyInstaller _internal directory: $internalDir!"
+            exit 1
+          }
+          $pyBase = (python -c "import sys; print(sys.base_prefix)").Trim()
+          $vcDlls = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "concrt140.dll")
+          foreach ($dll in $vcDlls) {
+            $dst = Join-Path $internalDir $dll
+            if (-not (Test-Path $dst)) {
+              foreach ($cand in @((Join-Path $pyBase $dll), (Join-Path $env:SystemRoot "System32\$dll"))) {
+                if (Test-Path $cand) {
+                  Copy-Item $cand $dst -Force
+                  Write-Host "Bundled VC++ runtime DLL into _internal: $dll" -ForegroundColor Cyan
+                  break
+                }
+              }
+            }
+          }
+          $pyDll = Get-ChildItem -Path $internalDir -Filter "python3*.dll" -File | Where-Object { $_.Name -match '^python3\d+\.dll$' } | Select-Object -First 1
+          if (-not $pyDll -or $pyDll.Length -lt 2000000) {
+            Write-Error "Critical error: python3XX.dll missing or corrupt in $internalDir!"
+            exit 1
+          }
+          Write-Host ("[DLL INTEGRITY OK] " + $pyDll.FullName + " (" + [math]::Round($pyDll.Length / 1MB, 2) + " MB)") -ForegroundColor Green
+
+      - name: Build Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe via Inno Setup 6
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc -and (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          Write-Host "Using Inno Setup Compiler: $iscc (Version: $v)"
+          & $iscc "/DMyAppVersion=$v" "installer\RinPDF_Setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          $setupExe = "dist\Setup_RinPDF_Pro_v$v.exe"
+          $relDir = "dist\RinPDF_Pro_v${v}_SetupPackage"
+          $relZip = "dist\RinPDF_Pro_v${v}_SetupPackage_Win64.zip"
+          New-Item -ItemType Directory -Force -Path "$relDir\assets", "$relDir\tools" | Out-Null
+          Copy-Item $setupExe "$relDir\setup.exe" -Force
+          Copy-Item "assets\*" "$relDir\assets\" -Recurse -Force
+          Copy-Item "tools\*" "$relDir\tools\" -Recurse -Force
+          Copy-Item "HuongDan_CaiDat.txt", "LICENSE.txt" "$relDir\" -Force
+          Compress-Archive -Path "$relDir\*" -DestinationPath $relZip -Force
+
+          $h1 = (Get-FileHash $setupExe -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash $relZip -Algorithm SHA256).Hash
+          @(
+            "$h1  Setup_RinPDF_Pro_v$v.exe",
+            "$h2  RinPDF_Pro_v${v}_SetupPackage_Win64.zip"
+          ) | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding UTF8
+
+      - name: Upload Installer & Setup Package Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: RinPDF-Pro-v${{ steps.ver.outputs.version }}-Windows-Installer
+          path: |
+            dist\Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe
+            dist\RinPDF_Pro_v${{ steps.ver.outputs.version }}_SetupPackage_Win64.zip
+            dist\SHA256SUMS.txt
+
+      - name: Publish GitHub Release (when pushing tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: "RinPDF Pro v${{ steps.ver.outputs.version }} — Windows Installer"
+          generate_release_notes: true
+          files: |
+            dist\Setup_RinPDF_Pro_v${{ steps.ver.outputs.version }}.exe
+            dist\RinPDF_Pro_v${{ steps.ver.outputs.version }}_SetupPackage_Win64.zip
+            dist\SHA256SUMS.txt
