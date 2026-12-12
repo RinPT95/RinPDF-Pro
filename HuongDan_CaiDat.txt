@@ -1,0 +1,45 @@
+=============================================================================
+  RINPDF PRO v5.4.0 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH (2026 UI/UX & 100X)
+  Copyright (c) Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
+  Facebook : https://www.facebook.com/rinnpham.81/
+  GitHub   : https://github.com/RinPT95/RinPDF-Pro
+  Ủng hộ   : MB Bank — STK 6696669669 (Tiến Phạm)
+=============================================================================
+
+1. CHẠY THỬ NGAY TRÊN MÁY (1-CLICK):
+   - Nháy đúp tệp CHAY_THU_RINPDF_1CLICK.bat để kiểm thử tự động & mở ứng dụng.
+
+2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.4.0.exe):
+   - Nháy đúp tệp BUILD_SETUP_1CLICK.bat (tự cài thư viện + kiểm tra python311.dll + Inno Setup 6).
+   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.4.0.exe và dist\RinPDF_Pro_v5.4.0_SetupPackage_Win64.zip.
+
+3. ĐẨY LÊN GITHUB & TỰ ĐỘNG BUILD BỘ CÀI QUA GITHUB ACTIONS:
+   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.4.0.
+   - Sau ~4 phút, vào mục Releases -> v5.4.0 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.4.0.exe.
+
+4. NÂNG CẤP ĐỘT PHÁ TRÊN BẢN v5.4.0 PRO:
+   - Ghim thanh công cụ thông minh (nút Ghim / Ctrl+F1): khi ghim, khung trang PDF tự động dịch xuống
+     và tự căn lại tỷ lệ trang để hiển thị trọn vẹn nội dung, tuyệt đối không bị thanh công cụ che khuất.
+   - 3 Chế độ xem tinh gọn (Cuộn mặc định, Hai trang tự thu phóng 130% đúng 2 trang/hàng, Bốn trang):
+     ở Cuộn & Hai trang thanh công cụ mặc định nằm dọc gọn bên trái và khi bấm mở chức năng chỉ hiện
+     khung chữ nhật gọn góc trên trái (không kéo dài ngang màn hình); riêng Bốn trang & Trang chủ trở về thanh trên.
+   - Nút [Trang chủ] hình ngôi nhà mở nhanh màn hình chính xem tệp gần đây & tổng quan phần mềm;
+     đồng bộ thẻ [Công cụ] (Tools) và [Tác vụ] (Tasks) xuyên suốt mọi chế độ xem.
+   - Khay tiện ích góc dưới bên phải (nằm ngay bên trái nút nhập AI Key) tích hợp nút ngôn ngữ [VI | EN]
+     chuyển đổi tức thì toàn bộ hệ thống Tiếng Việt (mặc định) <-> English.
+   - Tự động quy đổi dung lượng từ KB sang MB / GB dễ nhận diện; mọi tệp lưu / chuyển đổi / chỉnh sửa
+     tự động chuẩn hóa tên tệp bằng khoảng trống " " (không có dấu gạch dưới "_").
+   - Trình chiếu PDF toàn màn hình (F5 / Shift+F5), Tự cân bằng thẳng trang không méo chữ (Auto Deskew 0.05°),
+     In mặc định nội dung gốc, 39 động cơ Realtime đa nhiệm chạy ngầm hoàn toàn (ẩn gọn khỏi bảng Cài đặt),
+     khắc phục lỗi python311.dll, nén PDF chuẩn, tự dọn update cũ và hiệu ứng mở/tắt app mượt mà.
+
+5. SỬ DỤNG TÍNH NĂNG AI (XUẤT WORD / EXCEL / POWERPOINT / OCR AI):
+   - RinPDF không lưu sẵn API Key cứng để bảo mật mã nguồn mở.
+   - Mở Cài đặt (Ctrl+,) hoặc gọi bất kỳ chức năng AI nào -> dán Gemini API Key
+     cá nhân của bạn (tại https://aistudio.google.com/app/api-keys) để sử dụng.
+
+6. CẬP NHẬT PHẦN MỀM 1-CLICK & DỌN DẸP BẢN CŨ (GITHUB AUTO-UPDATE):
+   - Khi mở RinPDF Pro, phần mềm tự kiểm tra phiên bản mới tại:
+     https://github.com/RinPT95/RinPDF-Pro/releases
+   - Bấm nút [Cập nhật phần mềm] trên thanh tiêu đề để tự tải Setup_RinPDF_Pro_vX.Y.Z.exe,
+     nâng cấp lên bản mới nhất và tự động dọn sạch dữ liệu update cũ không lặp lại dung lượng.

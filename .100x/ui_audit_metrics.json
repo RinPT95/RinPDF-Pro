@@ -1,0 +1,554 @@
+{
+  "version": "5.4.0 Pro",
+  "console_errors": [],
+  "page_errors": [],
+  "http_5xx": [],
+  "wcag_contrast": [
+    {
+      "theme": "dark",
+      "bodyBg": "rgb(11, 14, 20)",
+      "zeroPureBlackBg": true,
+      "results": [
+        {
+          "name": "body_primary_text",
+          "ratio": 15.04,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "hero_paragraph",
+          "ratio": 11.47,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "wordmark_rin_cyan",
+          "ratio": 6.74,
+          "minRequired": 3,
+          "pass": true
+        },
+        {
+          "name": "wordmark_pdf_ruby",
+          "ratio": 5.37,
+          "minRequired": 3,
+          "pass": true
+        },
+        {
+          "name": "sidebar_tool_item",
+          "ratio": 13.03,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "bento_card_title",
+          "ratio": 13.48,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "header_update_pill",
+          "ratio": 5.78,
+          "minRequired": 4.5,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "light",
+      "bodyBg": "rgb(238, 242, 247)",
+      "zeroPureBlackBg": true,
+      "results": [
+        {
+          "name": "body_primary_text",
+          "ratio": 17.06,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "hero_paragraph",
+          "ratio": 9.9,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "wordmark_rin_cyan",
+          "ratio": 3.32,
+          "minRequired": 3,
+          "pass": true
+        },
+        {
+          "name": "wordmark_pdf_ruby",
+          "ratio": 5.1,
+          "minRequired": 3,
+          "pass": true
+        },
+        {
+          "name": "sidebar_tool_item",
+          "ratio": 16.92,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "bento_card_title",
+          "ratio": 17.68,
+          "minRequired": 4.5,
+          "pass": true
+        },
+        {
+          "name": "header_update_pill",
+          "ratio": 6.47,
+          "minRequired": 4.5,
+          "pass": true
+        }
+      ]
+    }
+  ],
+  "context_menu_edge_proof": {
+    "vw": 1440,
+    "vh": 900,
+    "menuLeft": 1178,
+    "menuTop": 534,
+    "menuRight": 1426,
+    "menuBottom": 883,
+    "subLeft": 957,
+    "subRight": 1181,
+    "zeroOverflow": true
+  },
+  "screenshots": [
+    "01_bento_hub_dark_1440x900.png",
+    "02_bento_hub_light_rail_1440x900.png",
+    "05_tray_mini_bento_flyout_1440x900.png",
+    "06_custom_glass_context_menu_edge_flip_1440x900.png",
+    "03a_v540_continuous_full_a4_right_thumbs_1440x900.png",
+    "03b_v540_two_page_compact_right_thumbs_1440x900.png",
+    "03c_v540_four_page_compact_right_thumbs_1440x900.png",
+    "03e_v540_compact_topleft_flyout_1440x900.png",
+    "03e2_v540_pinned_toolbar_shifted_pdf_1440x900.png",
+    "03f_v540_presentation_mode_1440x900.png",
+    "03g_v540_english_ribbon_ui_1440x900.png",
+    "03d_v540_ocr_near_compare_and_right_ai_strip_1440x900.png",
+    "03_viewer_split_dark_floating_bar_1440x900.png",
+    "04_viewer_paper_warm_comments_1440x900.png",
+    "07_about_concise_changelog_1440x900.png",
+    "08_settings_32_engines_dark_1440x900.png",
+    "09_organize_pages_grid_1440x900.png",
+    "10_print_booklet_export_1440x900.png",
+    "11_laptop_1366x768.png",
+    "12_tablet_1024x768.png",
+    "13_mobile_390x844.png",
+    "14_standalone_tray_380x560.png",
+    "15_app_close_zoom_animation_midframe_1440x900.png"
+  ],
+  "steps": [
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 51.5,
+        "height": 16.3,
+        "scrollWidth": 51,
+        "clientWidth": 51,
+        "logoWidth": 25,
+        "themeBtnRight": 1255
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "01_bento_hub_dark_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 51.5,
+        "height": 16.3,
+        "scrollWidth": 51,
+        "clientWidth": 51,
+        "logoWidth": 25,
+        "themeBtnRight": 1255
+      },
+      "bodyBg": "rgb(238, 242, 247)",
+      "step": "02_bento_hub_light_rail_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 51.5,
+        "height": 16.3,
+        "scrollWidth": 51,
+        "clientWidth": 51,
+        "logoWidth": 25,
+        "themeBtnRight": 1255
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "05_tray_mini_bento_flyout_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 51.5,
+        "height": 16.3,
+        "scrollWidth": 51,
+        "clientWidth": 51,
+        "logoWidth": 25,
+        "themeBtnRight": 1255
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "06_custom_glass_context_menu_edge_flip_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03a_v540_continuous_full_a4_right_thumbs_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03b_v540_two_page_compact_right_thumbs_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 51.5,
+        "height": 16.3,
+        "scrollWidth": 51,
+        "clientWidth": 51,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03c_v540_four_page_compact_right_thumbs_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03e_v540_compact_topleft_flyout_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03e2_v540_pinned_toolbar_shifted_pdf_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03f_v540_presentation_mode_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1042.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03g_v540_english_ribbon_ui_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03d_v540_ocr_near_compare_and_right_ai_strip_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "03_viewer_split_dark_floating_bar_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "04_viewer_paper_warm_comments_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "07_about_concise_changelog_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "08_settings_32_engines_dark_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "09_organize_pages_grid_1440x900"
+    },
+    {
+      "vw": 1440,
+      "vh": 900,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 1043.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "10_print_booklet_export_1440x900"
+    },
+    {
+      "vw": 1366,
+      "vh": 768,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 969.4
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "11_laptop_1366x768"
+    },
+    {
+      "vw": 1024,
+      "vh": 768,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 767
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "12_tablet_1024x768"
+    },
+    {
+      "vw": 390,
+      "vh": 844,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": {
+        "text": "RinPDF",
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "logoWidth": 25,
+        "themeBtnRight": 353
+      },
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "13_mobile_390x844"
+    },
+    {
+      "vw": 380,
+      "vh": 560,
+      "docOverflowX": 0,
+      "brokenImgsCount": 0,
+      "brokenImgs": [],
+      "wordmarkOk": true,
+      "wordmarkDetail": null,
+      "bodyBg": "rgb(11, 14, 20)",
+      "step": "14_standalone_tray_380x560"
+    }
+  ]
+}
