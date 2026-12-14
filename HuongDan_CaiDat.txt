@@ -1,0 +1,39 @@
+=============================================================================
+  RINPDF PRO v5.4.2 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH (2026 UI/UX & 100X)
+  Copyright (c) Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
+  Facebook : https://www.facebook.com/rinnpham.81/
+  GitHub   : https://github.com/RinPT95/RinPDF-Pro
+  Ủng hộ   : MB Bank — STK 6696669669 (Tiến Phạm)
+=============================================================================
+
+1. CHẠY THỬ NGAY TRÊN MÁY (1-CLICK — TỰ ĐỘNG DÒ/TẢI PYTHON NẾU CHƯA CÓ):
+   - Nháy đúp tệp CHAY_THU_RINPDF_1CLICK.bat để tự động kiểm thử & mở ứng dụng.
+
+2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.4.2.exe):
+   - Nháy đúp tệp BUILD_SETUP_1CLICK.bat (tự cài thư viện + kiểm tra python311.dll + Inno Setup 6).
+   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.4.2.exe và dist\RinPDF_Pro_v5.4.2_SetupPackage_Win64.zip.
+
+3. ĐẨY LÊN GITHUB & TỰ ĐỘNG BUILD BỘ CÀI QUA GITHUB ACTIONS:
+   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.4.2.
+   - Sau ~4 phút, vào mục Releases -> v5.4.2 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.4.2.exe.
+
+4. NÂNG CẤP ĐỘT PHÁ TRÊN BẢN v5.4.2 PRO:
+   - Kéo & di chuyển bản vẽ kỹ thuật PDF 360° siêu mượt (độ trễ 0ms) bằng cách nhấn giữ nút con lăn
+     chuột giữa ở mọi chế độ xem và mọi công cụ (hoặc giữ Space + Kéo chuột trái), không cắt mất
+     lề trái bản vẽ khi phóng lớn trên 100%.
+   - Thu phóng 60–120fps tới 600% bám chính xác tọa độ con trỏ chuột (Ctrl + Lăn chuột, hoặc bật nút
+     [📐 Bản vẽ] trên thanh nổi để lăn chuột Zoom trực tiếp kiểu AutoCAD) kèm tự làm nét HD 4K chạy nền.
+   - Kế thừa trọn vẹn Alt + F4 thoát phần mềm, tự ẩn [Tất cả công cụ] khi xem PDF, cột [TÀI LIỆU] gọn
+     124px, chế độ [Đa trang] (4, 6, 8, 10, 12 trang), chuột phải Nắn thẳng / Làm phẳng trang thu nhỏ,
+     hiển thị tên [RinPDF V5.4.2 Pro] ở Bản quyền & trọn bộ 13 mốc Lịch sử cập nhật từ v1.0 Pro.
+
+5. SỬ DỤNG TÍNH NĂNG AI (XUẤT WORD / EXCEL / POWERPOINT / OCR AI):
+   - RinPDF không lưu sẵn API Key cứng để bảo mật mã nguồn mở.
+   - Mở Cài đặt (Ctrl+,) hoặc gọi bất kỳ chức năng AI nào -> dán Gemini API Key
+     cá nhân của bạn (tại https://aistudio.google.com/app/api-keys) để sử dụng.
+
+6. CẬP NHẬT PHẦN MỀM 1-CLICK & DỌN DẸP BẢN CŨ (GITHUB AUTO-UPDATE):
+   - Khi mở RinPDF Pro, phần mềm tự kiểm tra phiên bản mới tại:
+     https://github.com/RinPT95/RinPDF-Pro/releases
+   - Bấm nút [Cập nhật phần mềm] trên thanh tiêu đề để tự tải Setup_RinPDF_Pro_vX.Y.Z.exe,
+     nâng cấp lên bản mới nhất và tự động dọn sạch dữ liệu update cũ không lặp lại dung lượng.

@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+build/
+build_stage/
+build_work/
+build_work_portable/
+*.spec
+dist/*.exe
+dist/*.zip
+dist/RinPDF_Pro_*
+.venv/
+venv/
+.pytest_cache/
+_js_check.js
