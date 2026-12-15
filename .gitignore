@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+build/
+build_stage/
+build_work/
+build_work_portable/
+*.spec
+dist/*.exe
+dist/*.zip
+dist/SHA256SUMS.txt
+dist/RinPDF_Pro_*
+tools/BoCai_KySo/
+.venv/
+venv/
+.pytest_cache/
+_js_check.js
