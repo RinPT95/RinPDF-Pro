@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
 ===============================================================================
-RinPDF Pro v5.4.3 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện
+RinPDF Pro v5.5.0 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
 Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
 Facebook: https://www.facebook.com/rinnpham.81/
 Donate Cafe: 6696669669 — MB Bank (Ngân hàng TMCP Quân Đội)
@@ -248,7 +248,7 @@ except Exception:
 # CẤU HÌNH HỆ THỐNG, BẢN QUYỀN & NHẬT KÝ CẬP NHẬT
 # ==============================================================================
 APP_NAME = "RinPDF"
-APP_VERSION = "5.4.3 Pro"
+APP_VERSION = "5.5.0 Pro"
 COPYRIGHT_TEXT = "Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 FACEBOOK_URL = "https://www.facebook.com/rinnpham.81/"
 GITHUB_OWNER = "RinPT95"
@@ -288,9 +288,19 @@ DONATE_INFO = {
 
 APP_CHANGELOG = [
     {
+        "version": "v5.5.0 Pro",
+        "date": "16/12/2026",
+        "badge": "Mới nhất",
+        "items": [
+            "Nâng cấp toàn diện giao diện chuẩn Liquid Glass UI: kính trong mờ khúc xạ đa tầng, viền ánh sáng Specular 1px, bo góc đồng tâm Squircle và chuyển động đàn hồi mượt 120fps.",
+            "Thiết kế mới Logo RinPDF 3D Crystal RP bo góc Squircle xóa nền RGBA trong suốt tuyệt đối trên toàn bộ biểu tượng cửa sổ, khay hệ thống và bộ cài Windows.",
+            "Chuẩn hóa 100% hệ thống icon Vector SVG quang học đồng nhất, nâng cấp thuật toán tách phông khử viền trắng ảnh chữ ký / con dấu và tối ưu GPU phản hồi tức thì."
+        ]
+    },
+    {
         "version": "v5.4.3 Pro",
         "date": "15/12/2026",
-        "badge": "Mới nhất",
+        "badge": "Bản 5.4.3",
         "items": [
             "Tối ưu bộ đệm trang 360 DPI & làm nét 4K HD đồng loạt cho toàn bộ trang ở chế độ Đa trang (4–12 trang), So sánh song song và Sửa trực tiếp.",
             "Đồng bộ làm mới trang chính tức thì khi Xoay / Nắn thẳng / Làm phẳng từ menu chuột phải, mượt hóa dải thu phóng 130% Hai trang & hỗ trợ kéo-thả PDF toàn cửa sổ.",
@@ -1588,6 +1598,7 @@ def generate_app_icon(out_ico_path: str = "rinpdf_logo.ico") -> bool:
 def auto_clean_logo_image(
     image_bytes: bytes, sensitivity: int = 34, remove_inner_bg: bool = False,
     opacity: float = 1.0, angle: float = 0.0, auto_trim: bool = True,
+    squircle_corners: bool = False,
 ) -> bytes:
     if not HAS_PIL:
         return image_bytes
@@ -1601,50 +1612,94 @@ def auto_clean_logo_image(
 
         if not already_transparent and sensitivity > 0:
             rgb = arr[:, :, :3].astype(np.float32)
-            b = max(2, min(8, min(h, w) // 20))
+            b = max(2, min(10, min(h, w) // 18))
             border_pixels = np.concatenate([
                 rgb[:b, :, :].reshape(-1, 3), rgb[-b:, :, :].reshape(-1, 3),
                 rgb[:, :b, :].reshape(-1, 3), rgb[:, -b:, :].reshape(-1, 3),
             ], axis=0)
-            bg_color = np.median(border_pixels, axis=0)
-            dist = np.linalg.norm(rgb - bg_color, axis=2)
-            thresh = float(max(6, min(140, sensitivity)))
-            soft_band = max(12.0, thresh * 0.55)
+            bg_median = np.median(border_pixels, axis=0)
+
+            # Ước lượng trường sáng nền cục bộ (khử cả bóng đổ điện thoại chụp giấy không đều sáng)
+            if HAS_CV2 and remove_inner_bg and min(h, w) >= 32:
+                k_sz = max(21, (min(h, w) // 8) | 1)
+                local_bg = cv2.GaussianBlur(
+                    cv2.dilate(rgb, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))),
+                    (k_sz, k_sz), 0,
+                )
+                bg_field = 0.55 * local_bg + 0.45 * bg_median[None, None, :]
+            else:
+                bg_field = np.broadcast_to(bg_median[None, None, :], rgb.shape).copy()
+
+            diff_vec = rgb - bg_field
+            euclid_dist = np.linalg.norm(diff_vec, axis=2)
+            # Tăng độ nhạy bảo toàn nét mực xanh/đỏ (chroma ink boost) để chữ ký mảnh và con dấu đỏ không bị nhạt
+            px_chroma = rgb.max(axis=2) - rgb.min(axis=2)
+            bg_chroma = float(bg_median.max() - bg_median.min())
+            chroma_gain = np.maximum(0.0, px_chroma - bg_chroma - 6.0) * 0.85
+            dist = euclid_dist + chroma_gain
+
+            thresh = float(max(6, min(145, sensitivity)))
+            soft_band = max(14.0, thresh * 0.62)
 
             if remove_inner_bg or not HAS_CV2:
                 soft_alpha = np.clip((dist - thresh) / soft_band, 0.0, 1.0)
-                new_alpha = (soft_alpha * 255.0).astype(np.uint8)
+                # Đường cong S-curve mượt quang học (smoothstep) chống răng cưa rìa nét bút
+                soft_alpha = soft_alpha * soft_alpha * (3.0 - 2.0 * soft_alpha)
+                new_alpha = np.round(soft_alpha * 255.0).astype(np.uint8)
             else:
-                bg_cand = (dist < (thresh + soft_band * 0.65)).astype(np.uint8)
-                _, labels = cv2.connectedComponents(bg_cand, connectivity=4)
+                bg_cand = (dist < (thresh + soft_band * 0.62)).astype(np.uint8)
+                _, labels = cv2.connectedComponents(bg_cand, connectivity=8)
                 edge_labels = set(np.unique(labels[0, :])) | set(np.unique(labels[-1, :])) | \
                               set(np.unique(labels[:, 0])) | set(np.unique(labels[:, -1]))
                 edge_labels.discard(0)
                 outer_bg = np.isin(labels, list(edge_labels))
                 kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
                 soft_alpha = np.clip((dist - thresh) / soft_band, 0.0, 1.0)
+                soft_alpha = soft_alpha * soft_alpha * (3.0 - 2.0 * soft_alpha)
                 dilated_bg = cv2.dilate(outer_bg.astype(np.uint8), kernel, iterations=2).astype(bool)
                 new_alpha = np.where(outer_bg, 0, 255).astype(np.uint8)
                 bz = (~outer_bg) & dilated_bg
-                new_alpha[bz] = np.minimum(new_alpha[bz], (soft_alpha[bz] * 255.0).astype(np.uint8))
-                new_alpha = cv2.GaussianBlur(new_alpha, (3, 3), 0.7)
-            arr[:, :, 3] = np.minimum(alpha, new_alpha)
+                new_alpha[bz] = np.minimum(new_alpha[bz], np.round(soft_alpha[bz] * 255.0).astype(np.uint8))
+                new_alpha = cv2.GaussianBlur(new_alpha, (3, 3), 0.65)
+
+            merged_a = np.minimum(alpha, new_alpha)
+            # Khử viền trắng hào quang rìa bán trong suốt (Foreground Color Decontamination / Un-premultiply)
+            a_f = merged_a.astype(np.float32) / 255.0
+            edge_zone = (a_f > 0.03) & (a_f < 0.97)
+            if np.any(edge_zone):
+                denom = np.maximum(a_f[edge_zone], 0.20)[:, None]
+                decontam = (rgb[edge_zone] - (1.0 - a_f[edge_zone])[:, None] * bg_field[edge_zone]) / denom
+                rgb[edge_zone] = np.clip(decontam, 0.0, 255.0)
+            arr[:, :, :3] = np.round(rgb).astype(np.uint8)
+            arr[:, :, 3] = merged_a
         elif HAS_CV2:
-            arr[:, :, 3] = cv2.GaussianBlur(alpha, (3, 3), 0.4)
+            arr[:, :, 3] = cv2.GaussianBlur(alpha, (3, 3), 0.35)
 
         if auto_trim:
-            ys, xs = np.where(arr[:, :, 3] > 18)
+            ys, xs = np.where(arr[:, :, 3] > 16)
             if len(xs) > 0 and len(ys) > 0:
                 cropped = arr[int(ys.min()):int(ys.max()) + 1, int(xs.min()):int(xs.max()) + 1]
                 ch, cw = cropped.shape[:2]
-                pad = max(6, int(max(ch, cw) * 0.04))
+                pad = 2 if squircle_corners else max(6, int(max(ch, cw) * 0.04))
                 canvas = np.zeros((ch + pad * 2, cw + pad * 2, 4), dtype=np.uint8)
                 canvas[pad:pad + ch, pad:pad + cw] = cropped
                 arr = canvas
 
+        if squircle_corners and min(arr.shape[:2]) >= 12:
+            sh, sw = arr.shape[:2]
+            gy = np.abs((np.arange(sh, dtype=np.float32) - (sh - 1) / 2.0) / max(1.0, (sh - 2) / 2.0))
+            gx = np.abs((np.arange(sw, dtype=np.float32) - (sw - 1) / 2.0) / max(1.0, (sw - 2) / 2.0))
+            GX, GY = np.meshgrid(gx, gy)
+            n_exp = 4.8
+            rho = (np.maximum(GX, 1e-6) ** n_exp + np.maximum(GY, 1e-6) ** n_exp) ** (1.0 / n_exp)
+            aa = 2.2 / max(16.0, float(min(sh, sw)))
+            sq_mask = np.clip((1.0 - rho) / aa + 0.5, 0.0, 1.0)
+            arr[:, :, 3] = np.round(arr[:, :, 3].astype(np.float32) * sq_mask).astype(np.uint8)
+            arr[arr[:, :, 3] == 0, :3] = 0
+
         op = max(0.05, min(1.0, float(opacity)))
         if op < 0.999:
-            arr[:, :, 3] = (arr[:, :, 3].astype(np.float32) * op).astype(np.uint8)
+            arr[:, :, 3] = np.round(arr[:, :, 3].astype(np.float32) * op).astype(np.uint8)
         im = Image.fromarray(arr, mode="RGBA")
     if abs(float(angle)) > 0.1:
         im = im.rotate(float(angle), resample=Image.Resampling.BICUBIC, expand=True)
@@ -7134,7 +7189,7 @@ def api_brand_logo_png():
     p = _find_brand_asset("rinpdf_logo.png")
     if p and p.exists():
         return send_file(str(p), mimetype="image/png", max_age=86400)
-    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v543.ico"
+    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v550.ico"
     if not tmp_ico.exists():
         generate_app_icon(str(tmp_ico))
     if tmp_ico.exists() and HAS_PIL:
@@ -7685,7 +7740,7 @@ def cleanup_old_update_artifacts(force_all_updates: bool = False) -> Dict[str, A
                         if not item.exists():
                             freed_bytes += sz
                             removed_count += 1
-                elif item.is_file() and item.name in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico"):
+                elif item.is_file() and item.name in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico"):
                     sz = _measure_path_bytes(item)
                     item.unlink(missing_ok=True)
                     freed_bytes += sz
@@ -7714,7 +7769,7 @@ def cleanup_old_update_artifacts(force_all_updates: bool = False) -> Dict[str, A
 
 def _cleanup_stale_workspace_files(max_age_sec: float = 21600.0) -> int:
     r"""Tự động dọn dẹp các tệp tạm cũ & gói cài đặt update bản trước bỏ sót trong %TEMP%\RinPDF_Workspace (giảm phình dung lượng ổ C)."""
-    keep_names = {"rinpdf_logo_v543.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
+    keep_names = {"rinpdf_logo_v550.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
     active_paths = {str(Path(v["path"]).resolve()) for v in OPEN_DOCS.values() if v.get("path")}
     now = time.time()
     removed = 0
@@ -13447,7 +13502,8 @@ def api_clean_logo_preview():
             remove_inner_bg=request.form.get("remove_inner", "false") == "true",
             opacity=float(request.form.get("opacity", 1.0) or 1.0),
             angle=float(request.form.get("angle", 0.0) or 0.0),
-            auto_trim=True
+            auto_trim=True,
+            squircle_corners=request.form.get("squircle_corners", "false") == "true",
         )
         return jsonify({"success": True, "data_url": "data:image/png;base64," + base64.b64encode(cleaned).decode("ascii")})
     except Exception as e:
@@ -13474,7 +13530,8 @@ def api_doc_apply_watermark(doc_id):
                     remove_inner_bg=request.form.get("remove_inner", "false") == "true",
                     opacity=float(request.form.get("opacity", 0.28) or 0.28),
                     angle=float(request.form.get("angle", 0) or 0),
-                    auto_trim=True
+                    auto_trim=True,
+                    squircle_corners=request.form.get("squircle_corners", "false") == "true",
                 )
                 _stamp_logo_on_doc(doc, cleaned, position=request.form.get("position", "center"), scale_pct=float(request.form.get("scale_pct", 38) or 38))
             if wm_text:
@@ -14100,16 +14157,16 @@ def api_doc_save_edits(doc_id):
 
 
 # ==============================================================================
-# GIAO DIỆN DESKTOP CHUẨN 2026 — RINPDF PRO v5.4.3 (3D GLASS + BENTO + DARK-FIRST)
+# GIAO DIỆN DESKTOP CHUẨN LIQUID GLASS UI — RINPDF PRO v5.5.0 (OPTICAL REFRACTIVE GLASS)
 # ==============================================================================
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="RinPDF Pro v5.4.3 — Đọc, Xem Bản Vẽ CAD, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
-<title>RinPDF Pro v5.4.3</title>
-<script>/* v5.4.0: bật hiệu ứng mở app phóng to uyển chuyển ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
+<meta name="description" content="RinPDF Pro v5.5.0 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
+<title>RinPDF Pro v5.5.0</title>
+<script>/* v5.5.0: bật hiệu ứng mở app đàn hồi Liquid Glass ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
 <link rel="icon" type="image/png" href="/api/brand/logo.png">
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14118,22 +14175,59 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:ital,wght@0,400;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,700;1,400&family=Be+Vietnam+Pro:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Montserrat:ital,wght@0,400;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;700&family=Oswald:wght@400;600&family=Lexend:wght@400;600&family=JetBrains+Mono:wght@400;500;600;700&family=Charm:wght@400;700&family=Charmonman:wght@400;700&family=Dancing+Script:wght@500;700&family=Great+Vibes&family=Pacifico&family=Patrick+Hand&family=Pattaya&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Sriracha&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:ital,wght@0,400;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,700;1,400&family=Be+Vietnam+Pro:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Montserrat:ital,wght@0,400;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;700&family=Oswald:wght@400;600&family=Lexend:wght@400;600&family=JetBrains+Mono:wght@400;500;600;700&family=Charm:wght@400;700&family=Charmonman:wght@400;700&family=Dancing+Script:wght@500;700&family=Great+Vibes&family=Pacifico&family=Patrick+Hand&family=Pattaya&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Sriracha&display=swap" rel="stylesheet"></noscript>
 <style>
-/* ==================== 2026 DESIGN SYSTEM TOKENS (LIGHT + DARK-FIRST) ==================== */
+/* ==================== LIQUID GLASS DESIGN SYSTEM TOKENS (OPTICAL REFRACTIVE LIGHT + DARK-FIRST) ==================== */
 :root {
-  /* Adaptive Light Mode Tokens (Soft Slate — Zero Harsh Glare, WCAG AA/AAA) */
+  /* Adaptive Light Mode Tokens (Soft Optical Frosted Crystal — Zero Harsh Glare, WCAG AA/AAA) */
   --bg-base: #EEF2F7;
   --bg-surface-1: #F8FAFC;
   --bg-surface-2: #FDFEFF;
   --bg-surface-3: #E6ECF5;
-  --glass-surface-1: rgba(248, 250, 252, 0.88);
-  --glass-surface-2: rgba(253, 254, 255, 0.94);
-  --glass-surface-3: rgba(230, 236, 245, 0.96);
+  --glass-surface-1: rgba(248, 251, 255, 0.76);
+  --glass-surface-2: rgba(252, 254, 255, 0.88);
+  --glass-surface-3: rgba(235, 242, 250, 0.92);
+
+  /* Core Liquid Glass Optical Material Tokens (Light Mode) */
+  --lg-canvas-mesh:
+    radial-gradient(60% 52% at 6% 4%, rgba(14, 165, 233, 0.085) 0%, transparent 68%),
+    radial-gradient(56% 50% at 94% 96%, rgba(225, 29, 72, 0.055) 0%, transparent 70%);
+  --lg-blur-primary: blur(24px) saturate(175%);
+  --lg-blur-elevated: blur(36px) saturate(188%);
+  --lg-glass-primary: rgba(248, 251, 255, 0.76);
+  --lg-glass-top: rgba(236, 243, 251, 0.80);
+  --lg-glass-rail: rgba(239, 244, 251, 0.78);
+  --lg-glass-card: rgba(255, 255, 255, 0.82);
+  --lg-glass-elevated: rgba(252, 254, 255, 0.90);
+  --lg-glass-capsule-track: rgba(226, 235, 246, 0.58);
+  --lg-rim-tl: rgba(255, 255, 255, 0.94);
+  --lg-rim-br: rgba(15, 23, 42, 0.10);
+  --lg-rim-elev-tl: rgba(255, 255, 255, 0.98);
+  --lg-rim-elev-br: rgba(15, 23, 42, 0.13);
+  --lg-refract-inset: inset 0 1px 1px rgba(255, 255, 255, 0.90), inset 1px 0 1px rgba(255, 255, 255, 0.52);
+  --lg-divider: rgba(15, 23, 42, 0.13);
+  --lg-pill-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.97), rgba(224, 242, 254, 0.84));
+  --lg-pill-tl: rgba(14, 165, 233, 0.46);
+  --lg-pill-br: rgba(2, 132, 199, 0.20);
+  --lg-pill-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.96), 0 4px 12px rgba(2, 132, 199, 0.13);
+  --lg-hover-pill: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(226, 236, 248, 0.68));
+  --lg-shadow-float: 0 10px 28px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --lg-shadow-elev: 0 20px 48px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.07);
+  --lg-icon-glow: rgba(2, 132, 199, 0.34);
+
+  /* Concentric Squircle Radii (R_outer = R_inner + Padding) */
+  --r-modal: 20px;
+  --r-bento: 18px;
+  --r-menu: 16px;
+  --r-cluster: 12px;
+  --r-item: 10px;
+  --r-btn: 8px;
+  --r-xs: 6px;
+  --r-pill: 999px;
 
   --text-primary: #0F172A;
   --text-secondary: #334155;
   --text-muted: #475569;
 
-  /* Brand Cyan-Ruby Tokens (Synchronized with RP 3D Glass Logo) */
+  /* Brand Cyan-Ruby Tokens (Synchronized with RP 3D Crystal Squircle Logo) */
   --accent-cyan: #0284C7;
   --accent-cyan-hi: #0EA5E9;
   --accent-ruby: #BE123C;
@@ -14144,19 +14238,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   /* Rim Lighting & Ambient Shadows */
   --rim-border: rgba(15, 23, 42, 0.10);
-  --rim-top: rgba(255, 255, 255, 0.85);
+  --rim-top: rgba(255, 255, 255, 0.88);
   --border: #D8E1EC;
   --border-soft: #E5ECF4;
   --shadow-xs: 0 1px 3px rgba(15, 23, 42, 0.05);
   --shadow-sm: 0 6px 18px rgba(15, 23, 42, 0.07);
   --shadow-md: 0 14px 34px rgba(15, 23, 42, 0.13);
-  --glow-cyan: 0 0 0 1px rgba(14, 165, 233, 0.28), 0 8px 22px rgba(2, 132, 199, 0.12);
-  --glow-ruby: 0 0 0 1px rgba(225, 29, 72, 0.26), 0 8px 22px rgba(190, 18, 60, 0.12);
+  --glow-cyan: 0 0 0 1px rgba(14, 165, 233, 0.30), 0 8px 22px rgba(2, 132, 199, 0.13);
+  --glow-ruby: 0 0 0 1px rgba(225, 29, 72, 0.28), 0 8px 22px rgba(190, 18, 60, 0.13);
 
-  /* Typography & Motion Scales */
+  /* Typography & Fluid Spring Physics */
   --font-sans: 'Inter', 'Be Vietnam Pro', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Consolas', monospace;
-  --ease-2026: cubic-bezier(0.16, 1, 0.3, 1);
+  --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-2026: cubic-bezier(0.22, 1, 0.36, 1);
+  --lg-fast: 165ms;
+  --lg-med: 215ms;
 
   /* Semantic Aliases for Complete Component Compatibility */
   --bg-stage: var(--bg-base);
@@ -14178,18 +14275,43 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --brand-blue: var(--accent-cyan);
   --accent-blue: var(--accent-cyan-hi);
   --brand-red: var(--accent-ruby-hi);
-  --input-bg: #FDFEFF;
+  --input-bg: rgba(253, 254, 255, 0.88);
 }
 
-/* Dark Mode-First 4-Layer Deep Charcoal/Slate System (Zero #000000 / Zero #FFFFFF long-text) */
+/* Dark Mode-First 4-Layer Deep Sapphire/Slate Liquid Glass System (Zero #000000 / Zero #FFFFFF long-text) */
 body.theme-dark {
   --bg-base: #0B0E14;
   --bg-surface-1: #131822;
   --bg-surface-2: #1B2230;
   --bg-surface-3: #242D3E;
-  --glass-surface-1: rgba(19, 24, 34, 0.86);
-  --glass-surface-2: rgba(27, 34, 48, 0.91);
-  --glass-surface-3: rgba(36, 45, 62, 0.95);
+  --glass-surface-1: rgba(29, 37, 51, 0.78);
+  --glass-surface-2: rgba(24, 31, 45, 0.88);
+  --glass-surface-3: rgba(36, 45, 62, 0.93);
+
+  /* Core Liquid Glass Optical Material Tokens (Dark Mode) */
+  --lg-canvas-mesh:
+    radial-gradient(58% 50% at 8% 5%, rgba(14, 165, 233, 0.105) 0%, transparent 66%),
+    radial-gradient(54% 48% at 92% 95%, rgba(225, 29, 72, 0.075) 0%, transparent 68%);
+  --lg-glass-primary: rgba(41, 50, 66, 0.76);
+  --lg-glass-top: rgba(31, 39, 52, 0.82);
+  --lg-glass-rail: rgba(30, 38, 51, 0.78);
+  --lg-glass-card: rgba(27, 35, 50, 0.78);
+  --lg-glass-elevated: rgba(21, 28, 42, 0.89);
+  --lg-glass-capsule-track: rgba(15, 21, 32, 0.52);
+  --lg-rim-tl: rgba(255, 255, 255, 0.30);
+  --lg-rim-br: rgba(255, 255, 255, 0.07);
+  --lg-rim-elev-tl: rgba(255, 255, 255, 0.42);
+  --lg-rim-elev-br: rgba(255, 255, 255, 0.08);
+  --lg-refract-inset: inset 0 1px 1px rgba(255, 255, 255, 0.28), inset 1px 0 1px rgba(255, 255, 255, 0.10);
+  --lg-divider: rgba(226, 232, 240, 0.18);
+  --lg-pill-bg: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.12));
+  --lg-pill-tl: rgba(186, 230, 253, 0.48);
+  --lg-pill-br: rgba(56, 189, 248, 0.15);
+  --lg-pill-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 4px 14px rgba(14, 165, 233, 0.22);
+  --lg-hover-pill: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(148, 163, 184, 0.05));
+  --lg-shadow-float: 0 12px 32px rgba(3, 6, 14, 0.46), 0 2px 8px rgba(3, 6, 14, 0.28);
+  --lg-shadow-elev: 0 22px 54px rgba(2, 5, 12, 0.64), 0 6px 16px rgba(2, 5, 12, 0.38);
+  --lg-icon-glow: rgba(56, 189, 248, 0.55);
 
   --text-primary: #E6EDF3;
   --text-secondary: #C5D1DE;
@@ -14206,15 +14328,15 @@ body.theme-dark {
   --accent-success: #10B981;
   --accent-warning: #F59E0B;
 
-  --rim-border: rgba(255, 255, 255, 0.08);
-  --rim-top: rgba(255, 255, 255, 0.15);
-  --border: rgba(148, 163, 184, 0.16);
-  --border-soft: rgba(148, 163, 184, 0.10);
+  --rim-border: rgba(255, 255, 255, 0.10);
+  --rim-top: rgba(255, 255, 255, 0.22);
+  --border: rgba(148, 163, 184, 0.18);
+  --border-soft: rgba(148, 163, 184, 0.11);
   --shadow-xs: 0 2px 6px rgba(4, 7, 13, 0.28);
   --shadow-sm: 0 8px 22px rgba(4, 7, 13, 0.38);
   --shadow-md: 0 14px 36px rgba(3, 6, 12, 0.52);
-  --glow-cyan: 0 0 0 1px rgba(56, 189, 248, 0.30), 0 12px 28px rgba(14, 165, 233, 0.16);
-  --glow-ruby: 0 0 0 1px rgba(251, 113, 133, 0.30), 0 12px 28px rgba(225, 29, 72, 0.18);
+  --glow-cyan: 0 0 0 1px rgba(56, 189, 248, 0.34), 0 12px 28px rgba(14, 165, 233, 0.18);
+  --glow-ruby: 0 0 0 1px rgba(251, 113, 133, 0.34), 0 12px 28px rgba(225, 29, 72, 0.20);
 
   --bg-stage: var(--bg-base);
   --bg-main: var(--bg-base);
@@ -14232,7 +14354,7 @@ body.theme-dark {
   --brand-blue: var(--accent-cyan-hi);
   --accent-blue: var(--accent-cyan);
   --brand-red: var(--accent-ruby-hi);
-  --input-bg: #0F141D;
+  --input-bg: rgba(15, 20, 29, 0.82);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14243,7 +14365,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  background: var(--bg-base);
+  background-color: var(--bg-base);
+  background-image: var(--lg-canvas-mesh);
   color: var(--text);
   height: 100vh;
   overflow: hidden;
@@ -14252,33 +14375,42 @@ body {
   user-select: none;
 }
 
-/* Global Accessible Focus-Visible & Disabled States (6 Component States) */
+/* Global Accessible Focus-Visible, Tactile Press scale(0.96) & Optical Disabled 0.38 States */
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--accent-cyan-hi);
   outline-offset: 2px;
 }
 button:disabled, select:disabled, input:disabled {
-  opacity: 0.5;
+  opacity: 0.38;
   cursor: not-allowed;
+  filter: none !important;
+  box-shadow: none !important;
 }
 button:not(:disabled):active {
-  transform: translateY(0.5px) scale(0.988);
+  transform: scale(0.96);
 }
 
-/* Inline crisp vector & 3D Glass icons */
-.ic { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; display: inline-block; vertical-align: middle; }
-.ic-sm { width: 13.5px; height: 13.5px; }
+/* Unified Optical Vector & 3D Liquid Glass Icons (1.65px round stroke, optical center) */
+.ic {
+  width: 15px; height: 15px; stroke: currentColor; fill: none;
+  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+  flex-shrink: 0; display: inline-block; vertical-align: middle;
+  transition: transform var(--lg-fast) var(--lg-spring), filter var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring);
+}
+.ic-sm { width: 14px; height: 14px; }
 .ic-lg { width: 18px; height: 18px; }
-.ic3d { width: 22px; height: 22px; display: inline-block; vertical-align: middle; flex-shrink: 0; filter: drop-shadow(0 3px 6px rgba(4, 7, 13, 0.28)); }
+.ic3d { width: 22px; height: 22px; display: inline-block; vertical-align: middle; flex-shrink: 0; filter: drop-shadow(0 3px 6px rgba(4, 7, 13, 0.28)); transition: transform var(--lg-fast) var(--lg-spring), filter var(--lg-fast) var(--lg-spring); }
 .ic3d-lg { width: 32px; height: 32px; }
 .ic3d-xl { width: 46px; height: 46px; }
 .ic3d-tile {
-  width: 36px; height: 36px; border-radius: 10px;
-  background: linear-gradient(145deg, rgba(56, 189, 248, 0.13), rgba(225, 29, 72, 0.10));
-  border: 1px solid var(--rim-border);
-  box-shadow: inset 0 1px 0 var(--rim-top), var(--shadow-xs);
+  width: 38px; height: 38px; border-radius: 11px;
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(225, 29, 72, 0.11));
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--shadow-xs);
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  transition: transform 180ms var(--ease-2026), box-shadow 180ms var(--ease-2026), border-color 180ms var(--ease-2026);
+  transition: transform var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring);
 }
 
 /* ===== 1. 2026 GLASS HEADER / TITLEBAR (Crisp RinPDF Wordmark at 50%-200% DPI & All Viewports) ===== */
@@ -16118,6 +16250,566 @@ body.layout-side-ribbon.tray-standalone .main-area { padding-left: 0; }
 @keyframes presentSpin { to { transform: rotate(360deg); } }
 body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) { .present-overlay.open, .present-img { animation: none; transition: none; } }
+
+/* ==================== v5.5.0 — LIQUID GLASS OPTICAL MATERIAL SYSTEM & FLOATING CAPSULES ====================
+   1. Layered Translucency: Canvas Ambient Mesh + Primary Glass (blur 24px saturate 175%) + Elevated Glass (blur 36px saturate 188%)
+   2. Specular Rim & Inner Refraction: Top-left 1px directional light border + inset 0 1px 1px specular gleam + soft ambient float shadow
+   3. Concentric Squircle Geometry: R_outer = R_inner + Padding across toolbars, dropdowns, modals, Bento cards & pills
+   4. GPU Budget <= 2 backdrop-filter layers + 120fps fast-scroll/pan compositor optimization */
+
+.stage-wrap {
+  background-color: var(--bg-base);
+  background-image: var(--lg-canvas-mesh);
+}
+
+/* Primary Glass Command Ribbon & Top Strip */
+.menubar.rb-shell {
+  background: var(--lg-glass-primary);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-bottom: 1px solid var(--lg-rim-br);
+  box-shadow: var(--lg-refract-inset), 0 6px 20px rgba(4, 8, 18, 0.08);
+}
+.rb-top {
+  background: var(--lg-glass-top);
+  border-bottom: 1px solid var(--lg-rim-br);
+  box-shadow: inset 0 1px 0 var(--lg-rim-tl);
+}
+.rb-panel {
+  background: var(--lg-glass-primary);
+}
+.rin-brand-lockup {
+  border-radius: 10px;
+}
+.rin-brand-lockup:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--shadow-xs);
+}
+.rin-brand-logo, .home-hero-logo {
+  border-radius: 24%;
+}
+
+/* Logical Control Grouping: 56%-Height Specular Optical Hairline Dividers */
+.rb-group {
+  position: relative;
+  border-right: none;
+  padding: 2px 8px 1px;
+}
+.rb-group:not(:last-of-type)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 19%;
+  height: 58%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent 0%, var(--lg-divider) 22%, var(--lg-divider) 78%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Fluid Illuminated Glass Pills & Tactile Hover Refraction on Ribbon & Toolbars */
+.rb-file-btn {
+  border-radius: var(--r-btn) !important;
+  background: linear-gradient(145deg, #0284C7, #0369A1) !important;
+  border: 1px solid rgba(56, 189, 248, 0.36) !important;
+  border-top-color: rgba(255, 255, 255, 0.52) !important;
+  border-left-color: rgba(255, 255, 255, 0.42) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 3px 10px rgba(2, 132, 199, 0.24) !important;
+}
+.rb-home-hub-btn {
+  border-radius: var(--r-btn);
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+  transition: transform var(--lg-fast) var(--lg-spring), background var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring);
+}
+.rb-home-hub-btn:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-pill-tl);
+}
+.rb-home-hub-btn.home-active {
+  background: var(--lg-pill-bg);
+  border-color: var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-pill-shadow);
+  color: var(--brand-blue);
+}
+
+/* Ribbon Tabs as Floating Capsule Pills inside .rb-tabs */
+.rb-tabs {
+  align-items: center;
+  padding-top: 0;
+  gap: 3px;
+}
+.rb-tab {
+  height: 28px;
+  padding: 0 11px;
+  margin-bottom: 0;
+  border-radius: var(--r-btn);
+  border: 1px solid transparent;
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.rb-tab:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+}
+.rb-tab.active,
+body.ribbon-collapsed .rb-tab.active,
+body.ribbon-collapsed .rb-shell.rb-fly-open .rb-tab.active {
+  background: var(--lg-pill-bg);
+  color: var(--brand-blue);
+  border: 1px solid var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-pill-shadow);
+}
+
+/* Ribbon Command Buttons: Concentric Squircle + Fluid Active Glass Pill + Optical Icon Glow */
+.rb-btn {
+  border-radius: var(--r-btn);
+  transition: background var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.rb-btn:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.rb-btn:hover .ic,
+.rb-btn.active .ic,
+.rb-btn.toggle-on .ic,
+.rb-tab:hover .ic,
+.rb-tab.active .ic,
+.fpb-btn:hover .ic,
+.fpb-btn.active .ic,
+.sb-btn:hover .ic,
+.sb-btn.active .ic,
+.icon-act-btn:hover .ic,
+.m-item:hover .ic,
+.rin-ctx-item:hover .ic,
+.rin-ctx-item.kb-focus .ic,
+.rail-btn:hover .ic,
+.rail-btn.active .ic {
+  filter: drop-shadow(0 0 5px var(--lg-icon-glow));
+}
+.rb-btn.active, .rb-btn.toggle-on,
+.rb-pin-btn.pinned,
+.fpb-btn.active,
+.sb-btn.active,
+.rail-btn.active,
+.drawer-suite-tabs .suite-tab.active,
+.dz-target-chip.active,
+.suite-item.highlight-item {
+  background: var(--lg-pill-bg);
+  color: var(--brand-blue);
+  border: 1px solid var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-pill-shadow);
+}
+.rb-mini {
+  border-radius: 7px;
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+  transition: background var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+
+/* Side-Ribbon Vertical Capsule Dock & Floating High-Elevation Squircle Flyout */
+body.layout-side-ribbon .rb-top {
+  background: var(--lg-glass-top);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-right: 1px solid var(--lg-rim-br);
+  box-shadow: inset -1px 0 0 var(--lg-rim-tl), 4px 0 18px rgba(3, 7, 16, 0.14);
+}
+body.layout-side-ribbon .rb-tab {
+  border-radius: 10px;
+}
+body.layout-side-ribbon .rb-tab.active,
+body.layout-side-ribbon .rb-shell.rb-fly-open .rb-tab.active,
+body.layout-side-ribbon.side-ribbon-pinned .rb-tab.active {
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-pill-shadow);
+  color: var(--brand-blue);
+}
+body.layout-side-ribbon:not(.side-ribbon-pinned) .menubar.rb-shell {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.layout-side-ribbon:not(.side-ribbon-pinned) .rb-shell.rb-fly-open .rb-panel {
+  left: 72px;
+  top: 10px;
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-radius: var(--r-bento);
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+  animation: rbSideIn var(--lg-fast) var(--lg-spring);
+}
+body.layout-side-ribbon:not(.side-ribbon-pinned) .rb-shell.rb-fly-open .rb-fly-head {
+  background: var(--lg-glass-top);
+  border-bottom: 1px solid var(--lg-rim-br);
+}
+body.layout-side-ribbon:not(.side-ribbon-pinned) .rb-shell.rb-fly-open .rb-group {
+  border-radius: 11px;
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  background: var(--lg-glass-capsule-track);
+  box-shadow: var(--lg-refract-inset);
+}
+body.layout-side-ribbon:not(.side-ribbon-pinned) .rb-shell.rb-fly-open .rb-group::after {
+  display: none;
+}
+body:not(.layout-side-ribbon).ribbon-collapsed .rb-shell.rb-fly-open .rb-panel {
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-bottom: 1px solid var(--lg-rim-elev-br);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+}
+
+/* High-Elevation Frosted Glass Dropdowns & Context Menus (Concentric R_outer 16px = R_inner 10px + Pad 6px) */
+.menu-dropdown,
+.rin-ctx-menu,
+.rin-ctx-submenu {
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-radius: var(--r-menu);
+  padding: 6px;
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+}
+.m-item,
+.rin-ctx-item {
+  border-radius: var(--r-item);
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.m-item:hover,
+.rin-ctx-item:hover,
+.rin-ctx-item.kb-focus {
+  background: var(--lg-pill-bg);
+  color: var(--brand-blue);
+  border-color: var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.rin-ctx-item.danger:hover,
+.rin-ctx-item.danger.kb-focus {
+  background: linear-gradient(145deg, rgba(225, 29, 72, 0.22), rgba(225, 29, 72, 0.10));
+  color: var(--accent-ruby-hi);
+  border-color: rgba(251, 113, 133, 0.34);
+}
+.m-ico, .ctx-ico {
+  width: 17px; height: 17px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; color: var(--text-sub);
+}
+.m-item:hover .m-ico, .rin-ctx-item:hover .ctx-ico, .rin-ctx-item.kb-focus .ctx-ico {
+  color: currentColor;
+}
+.rin-ctx-item-left {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Primary Glass Docks: TDI Document Rail, Left All-Tools Drawer, Right Thumbnails & Comments */
+.doc-rail,
+.nav-drawer,
+.right-thumbs-panel,
+.comments-panel,
+body.theme-dark .nav-drawer,
+body.theme-dark .right-thumbs-panel,
+body.theme-dark .comments-panel {
+  background: var(--lg-glass-rail);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-color: var(--lg-rim-br);
+  box-shadow: var(--lg-refract-inset);
+}
+.drawer-head, .rtp-head,
+body.theme-dark .drawer-head, body.theme-dark .rtp-head {
+  background: var(--lg-glass-top);
+  border-bottom-color: var(--lg-rim-br);
+}
+.doc-rail .doc-tab {
+  border-radius: 9px;
+  transition: background var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.doc-rail .doc-tab:hover {
+  background: var(--lg-hover-pill);
+}
+.doc-rail .doc-tab.active {
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: inset 3px 0 0 var(--accent-cyan-hi), var(--lg-pill-shadow);
+}
+.suite-item {
+  border-radius: var(--r-item);
+}
+.suite-item:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.suite-item:hover .ic3d {
+  transform: translateY(-1px) scale(1.05);
+  filter: drop-shadow(0 4px 10px var(--lg-icon-glow));
+}
+.thumb-card {
+  contain: layout style;
+  border-radius: 10px;
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--shadow-xs);
+}
+.thumb-card.active {
+  border: 1.5px solid var(--accent-cyan-hi);
+  box-shadow: var(--glow-cyan);
+}
+
+/* Floating Liquid Glass PDF Control Pill Capsule (#floatingPdfBar) */
+.floating-pdf-bar {
+  bottom: 36px;
+  padding: 5px 10px;
+  gap: 4px;
+  border-radius: var(--r-pill);
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+  transition: opacity 220ms var(--lg-spring), transform 200ms var(--lg-spring), box-shadow 200ms var(--lg-spring);
+}
+.floating-pdf-bar.fpb-idle { opacity: 0.34; }
+.floating-pdf-bar:hover {
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev), 0 0 0 1px rgba(56, 189, 248, 0.20);
+}
+.fpb-btn {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.fpb-btn:hover {
+  background: var(--lg-hover-pill);
+  border-color: var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+}
+.fpb-div {
+  height: 15px;
+  background: linear-gradient(180deg, transparent, var(--lg-divider), transparent);
+}
+
+/* Concentric Squircle Bento Hub Cards, Dropzone & Statusbar Capsules */
+.bento-card,
+.home-section-box,
+.smart-dropzone-card {
+  border-radius: var(--r-bento);
+  background-color: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-float);
+}
+.smart-dropzone-card {
+  border: 1.5px dashed rgba(56, 189, 248, 0.42);
+}
+.rec-card {
+  contain: layout style;
+  border-radius: 14px;
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--shadow-xs);
+  transition: transform var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), box-shadow var(--lg-fast) var(--lg-spring), background var(--lg-fast) var(--lg-spring);
+}
+.rec-card:hover {
+  transform: translateY(-2.5px);
+  border-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-refract-inset), var(--glow-cyan);
+}
+.rec-card.ruby-accent:hover {
+  border-color: rgba(251, 113, 133, 0.52);
+  box-shadow: var(--lg-refract-inset), var(--glow-ruby);
+}
+.pill-btn, .pinned-chip, .welcome-rec-item, .q-job-row, .conv-card {
+  border-radius: 10px;
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset), var(--shadow-xs);
+}
+.pill-btn.ruby-cta {
+  background: linear-gradient(145deg, #F43F5E, #BE123C);
+  border-color: rgba(255, 255, 255, 0.22);
+  border-top-color: rgba(255, 255, 255, 0.48);
+  color: #F8FAFC;
+}
+.pill-btn.cyan-cta {
+  background: var(--lg-pill-bg);
+  border-color: var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+}
+
+/* Slim Liquid Glass Status Bar & Utility Capsule Clusters */
+.statusbar,
+body.theme-dark .statusbar {
+  background: var(--lg-glass-top);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-top: 1px solid var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.sb-sys-tray {
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: var(--lg-glass-capsule-track);
+  border: 1px solid var(--lg-rim-br);
+  box-shadow: inset 0 1px 0 var(--lg-rim-tl);
+}
+.sb-btn, .statusbar .icon-act-btn {
+  border-radius: 7px;
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring), transform var(--lg-fast) var(--lg-spring);
+}
+.cmd-search-btn, .lang-switch {
+  border-radius: 8px;
+  background: var(--lg-glass-card);
+  border: 1px solid var(--lg-rim-br);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+
+/* High-Elevation Frosted Modals, Command Palette, System Tray Flyout & Toast (Single-Layer Blur for 120fps GPU) */
+.modal-backdrop {
+  background: rgba(6, 10, 18, 0.56);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cmd-backdrop {
+  background: rgba(6, 10, 18, 0.48);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.modal-box,
+.cmd-box {
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-radius: var(--r-modal);
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+  animation: fadeMenu var(--lg-med) var(--lg-spring);
+}
+.modal-header {
+  background: var(--lg-glass-top);
+  border-bottom: 1px solid var(--lg-rim-br);
+}
+.modal-footer {
+  background: var(--lg-glass-top);
+  border-top: 1px solid var(--lg-rim-br);
+}
+.cmd-item {
+  border-radius: var(--r-item);
+  border: 1px solid transparent;
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring);
+}
+.cmd-item:hover, .cmd-item.selected {
+  background: var(--lg-pill-bg);
+  color: var(--brand-blue);
+  border-color: var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+}
+body:not(.tray-standalone) .tray-flyout-panel {
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-radius: var(--r-modal);
+  padding: 12px;
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+}
+.tf-dropzone, .tf-mini-tile {
+  border-radius: 10px;
+  background: var(--lg-glass-card);
+  border-top-color: var(--lg-rim-tl);
+  border-left-color: var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.toast {
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border-radius: 14px;
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left: 3px solid var(--accent-cyan-hi);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-elev);
+  transition: opacity var(--lg-med) var(--lg-spring), transform var(--lg-med) var(--lg-spring);
+}
+.stage-banner {
+  border-radius: 14px;
+  background: var(--lg-glass-elevated);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border: 1px solid var(--lg-rim-elev-br);
+  border-top-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-refract-inset), var(--lg-shadow-float);
+}
+.present-hud {
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28), 0 14px 38px rgba(2, 6, 14, 0.55);
+}
+
+/* 120FPS GPU Smoothness Guard during Rapid Scroll & CAD Middle-Mouse Pan */
+.mv-page, .cl-entry {
+  contain: layout style;
+}
+body.is-fast-scrolling .mv-page,
+body.is-fast-scrolling .thumb-card {
+  transition: none !important;
+}
 </style>
 </head>
 <body class="theme-dark">
@@ -16276,109 +16968,125 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
   </symbol>
 </svg>
 
+<!-- ==================== BỘ ICON VECTOR QUANG HỌC LIQUID GLASS ĐỒNG NHẤT (1.65px ROUND OPTICAL STROKE) ==================== -->
+<svg class="ri-sprite" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true" focusable="false"><defs>
+  <symbol id="ri-open" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="ri-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
+  <symbol id="ri-saveas" viewBox="0 0 24 24"><path d="M11 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v3"/><polyline points="7 3 7 8 15 8"/><path d="M14 21v-2.5l5.5-5.5 2.5 2.5-5.5 5.5z"/></symbol>
+  <symbol id="ri-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+  <symbol id="ri-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="ri-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="ri-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+  <symbol id="ri-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="ri-chev-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="ri-chev-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="ri-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ri-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ri-blueprint" viewBox="0 0 24 24"><path d="M3 20h18L3 4v16z"/><path d="M7 16h5L7 11.5V16z"/><path d="M15 4h6v6"/><path d="M21 4l-6 6"/></symbol>
+  <symbol id="ri-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="ri-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="ri-notebook" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h6M9 11h4"/></symbol>
+  <symbol id="ri-bolt" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+  <symbol id="ri-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+  <symbol id="ri-xclose" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="ri-clipboard" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></symbol>
+  <symbol id="ri-rail-swap" viewBox="0 0 24 24"><path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/></symbol>
+  <symbol id="ri-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="ri-select" viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.3-7.2L21 10.5z"/></symbol>
+  <symbol id="ri-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></symbol>
+  <symbol id="ri-rotl" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="ri-rotr" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="ri-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6z"/></symbol>
+  <symbol id="ri-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+  <symbol id="ri-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/><path d="M12 2v20"/></symbol>
+  <symbol id="ri-comment" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="ri-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="ri-present" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 7.5v5l4-2.5z"/></symbol>
+  <symbol id="ri-play" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></symbol>
+  <symbol id="ri-textedit" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+  <symbol id="ri-addtext" viewBox="0 0 24 24"><path d="M3 7V4h12v3"/><path d="M9 4v15"/><path d="M6 19h6"/><path d="M19 12v7M15.5 15.5h7"/></symbol>
+  <symbol id="ri-eraser" viewBox="0 0 24 24"><path d="M20 20H7l-4-4a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0L21 8a2 2 0 0 1 0 2.8L12 20"/><path d="M6 11l7 7"/></symbol>
+  <symbol id="ri-note" viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></symbol>
+  <symbol id="ri-draw" viewBox="0 0 24 24"><path d="M3 17c3-6 6-9 8-9s1 7 4 7 3-3 6-3"/></symbol>
+  <symbol id="ri-whiteout" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h10"/></symbol>
+  <symbol id="ri-redact" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5" fill="currentColor" fill-opacity="0.85"/></symbol>
+  <symbol id="ri-snap" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 10h8M8 14h5"/></symbol>
+  <symbol id="ri-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="ri-sign" viewBox="0 0 24 24"><path d="M3 16c2-4 4-6 6-6s1 6 3 6 3-3 4-3 2 2 5 2"/><path d="M3 21h18"/></symbol>
+  <symbol id="ri-token" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="ri-stamp" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M19.3 13.7a2.5 2.5 0 0 0-1.8-.7h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.7-.3-1.3-.7-1.8z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13"/></symbol>
+  <symbol id="ri-form" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></symbol>
+  <symbol id="ri-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="ri-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+  <symbol id="ri-shieldx" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></symbol>
+  <symbol id="ri-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="ri-pageadd" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></symbol>
+  <symbol id="ri-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></symbol>
+  <symbol id="ri-extract" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 11v7M9 15l3 3 3-3"/></symbol>
+  <symbol id="ri-deskew" viewBox="0 0 24 24"><rect x="6.5" y="3.5" width="11" height="15" rx="1.5" transform="rotate(-9 12 11)"/><path d="M3 21h18"/><path d="M9 8h5M9 11.5h5"/></symbol>
+  <symbol id="ri-dewarp" viewBox="0 0 24 24"><path d="M4 6c4-2 12-2 16 0"/><path d="M4 18c4 2 12 2 16 0"/><path d="M4 6v12M20 6v12"/></symbol>
+  <symbol id="ri-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="ri-compress" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></symbol>
+  <symbol id="ri-drop" viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></symbol>
+  <symbol id="ri-headfoot" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7.5h16M4 16.5h16"/></symbol>
+  <symbol id="ri-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6z"/></symbol>
+  <symbol id="ri-ocr" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7.5 15.5l2.5-7 2.5 7M8.4 13h3.2M15 8.5v7"/></symbol>
+  <symbol id="ri-word" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 12.5l1.5 5 2.5-4 2.5 4 1.5-5"/></symbol>
+  <symbol id="ri-excel" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 12.5l6 6M14.5 12.5l-6 6"/></symbol>
+  <symbol id="ri-ppt" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9.5 19v-6.5h3a2 2 0 0 1 0 4h-3"/></symbol>
+  <symbol id="ri-fileimg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="9.5" cy="12.5" r="1.3"/><path d="M18 19l-4-4-6 6"/></symbol>
+  <symbol id="ri-convert" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="ri-import" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8M13 12l3 3-3 3"/></symbol>
+  <symbol id="ri-merge" viewBox="0 0 24 24"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></symbol>
+  <symbol id="ri-newfile" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="ri-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="ri-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
+  <symbol id="ri-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+  <symbol id="ri-tray" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/><path d="M12 16v4"/><path d="M9 10l3 3 3-3"/></symbol>
+  <symbol id="ri-panelleft" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="ri-panelright" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+  <symbol id="ri-tabs" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h6M3 14h6M9 3v18"/></symbol>
+  <symbol id="ri-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="ri-thumbs" viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="18" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1"/><rect x="15" y="10" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/></symbol>
+  <symbol id="ri-vscroll" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="9" rx="1"/><rect x="6" y="13" width="12" height="9" rx="1"/></symbol>
+  <symbol id="ri-vsingle" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="ri-vtwo" viewBox="0 0 24 24"><rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/></symbol>
+  <symbol id="ri-vfour" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
+  <symbol id="ri-zoomin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></symbol>
+  <symbol id="ri-zoomout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M8 11h6"/></symbol>
+  <symbol id="ri-fitw" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+  <symbol id="ri-fitp" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="1.5"/><path d="M9 7h6"/></symbol>
+  <symbol id="ri-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="ri-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="ri-paper" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></symbol>
+  <symbol id="ri-warm" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/></symbol>
+  <symbol id="ri-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" fill-opacity="0.55"/></symbol>
+  <symbol id="ri-fullscreen" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="ri-collapse" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+  <symbol id="ri-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="ri-update" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="ri-broom" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5"/><path d="M17 2l5 5-3 3-5-5z"/><path d="M14 10L4.5 19.5a2.1 2.1 0 0 0 3 3L17 13"/></symbol>
+  <symbol id="ri-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18.5 4.5l2 2"/></symbol>
+  <symbol id="ri-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="ri-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="ri-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="ri-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="ri-home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+  <symbol id="ri-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6M7 16.5h10"/></symbol>
+  <symbol id="ri-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></symbol>
+  <symbol id="ri-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="ri-paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+  <symbol id="ri-xdel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></symbol>
+  <symbol id="ri-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></symbol>
+  <symbol id="ri-props" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="12" cy="14" r="0.6" fill="currentColor"/><path d="M12 17v-1"/></symbol>
+  <symbol id="ri-attach" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="ri-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 4.2 1.8c-.7.6-1.7 1.1-1.7 2.2"/><path d="M12 17h.01"/></symbol>
+  <symbol id="ri-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+  <symbol id="ri-pages" viewBox="0 0 24 24"><path d="M8 3h9l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M3 7v12a2 2 0 0 0 2 2"/></symbol>
+</defs></svg>
+
 <!-- ==================== TẦNG 1 – GLOBAL COMMAND BAR (RIBBON UI · Tabbed Toolbar dùng chung cho mọi tài liệu) ==================== -->
 <header class="menubar rb-shell" id="appRibbon">
-  <svg class="ri-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
-    <symbol id="ri-open" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
-    <symbol id="ri-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
-    <symbol id="ri-saveas" viewBox="0 0 24 24"><path d="M11 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v3"/><polyline points="7 3 7 8 15 8"/><path d="M14 21v-2.5l5.5-5.5 2.5 2.5-5.5 5.5z"/></symbol>
-    <symbol id="ri-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
-    <symbol id="ri-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
-    <symbol id="ri-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
-    <symbol id="ri-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
-    <symbol id="ri-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
-    <symbol id="ri-select" viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.3-7.2L21 10.5z"/></symbol>
-    <symbol id="ri-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></symbol>
-    <symbol id="ri-rotl" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
-    <symbol id="ri-rotr" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
-    <symbol id="ri-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6z"/></symbol>
-    <symbol id="ri-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
-    <symbol id="ri-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/><path d="M12 2v20"/></symbol>
-    <symbol id="ri-comment" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-    <symbol id="ri-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
-    <symbol id="ri-present" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 7.5v5l4-2.5z"/></symbol>
-    <symbol id="ri-play" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></symbol>
-    <symbol id="ri-textedit" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
-    <symbol id="ri-addtext" viewBox="0 0 24 24"><path d="M3 7V4h12v3"/><path d="M9 4v15"/><path d="M6 19h6"/><path d="M19 12v7M15.5 15.5h7"/></symbol>
-    <symbol id="ri-eraser" viewBox="0 0 24 24"><path d="M20 20H7l-4-4a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0L21 8a2 2 0 0 1 0 2.8L12 20"/><path d="M6 11l7 7"/></symbol>
-    <symbol id="ri-note" viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></symbol>
-    <symbol id="ri-draw" viewBox="0 0 24 24"><path d="M3 17c3-6 6-9 8-9s1 7 4 7 3-3 6-3"/></symbol>
-    <symbol id="ri-whiteout" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h10"/></symbol>
-    <symbol id="ri-redact" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5" fill="currentColor" fill-opacity="0.85"/></symbol>
-    <symbol id="ri-snap" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 10h8M8 14h5"/></symbol>
-    <symbol id="ri-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
-    <symbol id="ri-sign" viewBox="0 0 24 24"><path d="M3 16c2-4 4-6 6-6s1 6 3 6 3-3 4-3 2 2 5 2"/><path d="M3 21h18"/></symbol>
-    <symbol id="ri-token" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
-    <symbol id="ri-stamp" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M19.3 13.7a2.5 2.5 0 0 0-1.8-.7h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.7-.3-1.3-.7-1.8z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13"/></symbol>
-    <symbol id="ri-form" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></symbol>
-    <symbol id="ri-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-    <symbol id="ri-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
-    <symbol id="ri-shieldx" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></symbol>
-    <symbol id="ri-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
-    <symbol id="ri-pageadd" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></symbol>
-    <symbol id="ri-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></symbol>
-    <symbol id="ri-extract" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 11v7M9 15l3 3 3-3"/></symbol>
-    <symbol id="ri-deskew" viewBox="0 0 24 24"><rect x="6.5" y="3.5" width="11" height="15" rx="1.5" transform="rotate(-9 12 11)"/><path d="M3 21h18"/><path d="M9 8h5M9 11.5h5"/></symbol>
-    <symbol id="ri-dewarp" viewBox="0 0 24 24"><path d="M4 6c4-2 12-2 16 0"/><path d="M4 18c4 2 12 2 16 0"/><path d="M4 6v12M20 6v12"/></symbol>
-    <symbol id="ri-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
-    <symbol id="ri-compress" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></symbol>
-    <symbol id="ri-drop" viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></symbol>
-    <symbol id="ri-headfoot" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7.5h16M4 16.5h16"/></symbol>
-    <symbol id="ri-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6z"/></symbol>
-    <symbol id="ri-ocr" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7.5 15.5l2.5-7 2.5 7M8.4 13h3.2M15 8.5v7"/></symbol>
-    <symbol id="ri-word" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 12.5l1.5 5 2.5-4 2.5 4 1.5-5"/></symbol>
-    <symbol id="ri-excel" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 12.5l6 6M14.5 12.5l-6 6"/></symbol>
-    <symbol id="ri-ppt" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9.5 19v-6.5h3a2 2 0 0 1 0 4h-3"/></symbol>
-    <symbol id="ri-fileimg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="9.5" cy="12.5" r="1.3"/><path d="M18 19l-4-4-6 6"/></symbol>
-    <symbol id="ri-convert" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
-    <symbol id="ri-import" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8M13 12l3 3-3 3"/></symbol>
-    <symbol id="ri-merge" viewBox="0 0 24 24"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></symbol>
-    <symbol id="ri-newfile" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
-    <symbol id="ri-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
-    <symbol id="ri-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
-    <symbol id="ri-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
-    <symbol id="ri-tray" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/><path d="M12 16v4"/><path d="M9 10l3 3 3-3"/></symbol>
-    <symbol id="ri-panelleft" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
-    <symbol id="ri-panelright" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
-    <symbol id="ri-tabs" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h6M3 14h6M9 3v18"/></symbol>
-    <symbol id="ri-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
-    <symbol id="ri-thumbs" viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="18" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1"/><rect x="15" y="10" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/></symbol>
-    <symbol id="ri-vscroll" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="9" rx="1"/><rect x="6" y="13" width="12" height="9" rx="1"/></symbol>
-    <symbol id="ri-vsingle" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
-    <symbol id="ri-vtwo" viewBox="0 0 24 24"><rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/></symbol>
-    <symbol id="ri-vfour" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
-    <symbol id="ri-zoomin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></symbol>
-    <symbol id="ri-zoomout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M8 11h6"/></symbol>
-    <symbol id="ri-fitw" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
-    <symbol id="ri-fitp" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="1.5"/><path d="M9 7h6"/></symbol>
-    <symbol id="ri-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
-    <symbol id="ri-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
-    <symbol id="ri-paper" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></symbol>
-    <symbol id="ri-warm" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/></symbol>
-    <symbol id="ri-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" fill-opacity="0.55"/></symbol>
-    <symbol id="ri-fullscreen" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-    <symbol id="ri-collapse" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
-    <symbol id="ri-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
-    <symbol id="ri-update" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
-    <symbol id="ri-broom" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5"/><path d="M17 2l5 5-3 3-5-5z"/><path d="M14 10L4.5 19.5a2.1 2.1 0 0 0 3 3L17 13"/></symbol>
-    <symbol id="ri-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18.5 4.5l2 2"/></symbol>
-    <symbol id="ri-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
-    <symbol id="ri-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
-    <symbol id="ri-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="ri-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
-    <symbol id="ri-home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
-    <symbol id="ri-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6M7 16.5h10"/></symbol>
-    <symbol id="ri-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></symbol>
-    <symbol id="ri-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
-    <symbol id="ri-paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
-    <symbol id="ri-xdel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></symbol>
-    <symbol id="ri-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></symbol>
-    <symbol id="ri-props" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="12" cy="14" r="0.6" fill="currentColor"/><path d="M12 17v-1"/></symbol>
-    <symbol id="ri-attach" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
-    <symbol id="ri-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 4.2 1.8c-.7.6-1.7 1.1-1.7 2.2"/><path d="M12 17h.01"/></symbol>
-    <symbol id="ri-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
-    <symbol id="ri-pages" viewBox="0 0 24 24"><path d="M8 3h9l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M3 7v12a2 2 0 0 0 2 2"/></symbol>
-  </defs></svg>
   <div class="rb-top">
   <!-- Nhận diện thương hiệu RP + RinPDF sắc nét ở mọi mức thu phóng / DPI (390px -> 4K) -->
   <a class="rin-brand-lockup" href="javascript:void(0)" onclick="showHomeScreen()" oncontextmenu="openTrayContextMenu(event)" title="RinPDF — Nhấp về Trang chủ Bento Hub · Chuột phải mở Menu nhanh">
@@ -16391,29 +17099,29 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
     <div class="menu-wrap" id="menuFile">
       <button class="menu-trigger rb-file-btn" onclick="toggleMenu('menuFile', event)" title="Tệp: Mở, Lưu, Xuất, In, Gần đây, Cài đặt">Tệp</button>
       <div class="menu-dropdown">
-        <button class="m-item" onclick="closeMenus(); showHomeScreen()"><span class="m-left"><span class="m-ico">🏠</span>Về Trang chủ Bento Hub</span></button>
+        <button class="m-item" onclick="closeMenus(); showHomeScreen()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-home"/></svg></span>Về Trang chủ Bento Hub</span></button>
         <div class="m-sep"></div>
-        <button class="m-item" onclick="closeMenus(); triggerOpenPdf()"><span class="m-left"><span class="m-ico">📂</span>Mở tệp PDF...</span><span class="m-key">Ctrl+O</span></button>
-        <button class="m-item" onclick="closeMenus(); createNewBlankPdf()"><span class="m-left"><span class="m-ico">➕</span>Tạo tệp PDF trắng mới</span><span class="m-key">Ctrl+N</span></button>
-        <button class="m-item" onclick="closeMenus(); renameActiveDocTab()"><span class="m-left"><span class="m-ico">✏️</span>Đổi tên tài liệu...</span><span class="m-key">F2</span></button>
-        <button class="m-item" onclick="closeMenus(); openConvertToPdfModal()"><span class="m-left"><span class="m-ico">📥</span>Tạo PDF từ Word / Excel / Ảnh...</span><span class="m-key">▸</span></button>
-        <button class="m-item" onclick="closeMenus(); openCombineFilesModal()"><span class="m-left"><span class="m-ico">📚</span>Kết hợp tệp thành PDF...</span></button>
+        <button class="m-item" onclick="closeMenus(); triggerOpenPdf()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-open"/></svg></span>Mở tệp PDF...</span><span class="m-key">Ctrl+O</span></button>
+        <button class="m-item" onclick="closeMenus(); createNewBlankPdf()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-newfile"/></svg></span>Tạo tệp PDF trắng mới</span><span class="m-key">Ctrl+N</span></button>
+        <button class="m-item" onclick="closeMenus(); renameActiveDocTab()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-edit"/></svg></span>Đổi tên tài liệu...</span><span class="m-key">F2</span></button>
+        <button class="m-item" onclick="closeMenus(); openConvertToPdfModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-import"/></svg></span>Tạo PDF từ Word / Excel / Ảnh...</span><span class="m-key">▸</span></button>
+        <button class="m-item" onclick="closeMenus(); openCombineFilesModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-merge"/></svg></span>Kết hợp tệp thành PDF...</span></button>
         <div class="m-sep"></div>
-        <button class="m-item" onclick="closeMenus(); saveCurrentPdf(false)"><span class="m-left"><span class="m-ico">💾</span>Lưu</span><span class="m-key">Ctrl+S</span></button>
-        <button class="m-item" onclick="closeMenus(); saveCurrentPdf(true)"><span class="m-left"><span class="m-ico">📝</span>Lưu thành (Chọn nơi lưu khác)...</span><span class="m-key">Shift+Ctrl+S</span></button>
-        <button class="m-item" onclick="closeMenus(); openSaveOtherModal()"><span class="m-left"><span class="m-ico">🛡️</span>Lưu dạng khác (Nén / Chỉ đọc)...</span></button>
-        <button class="m-item" onclick="closeMenus(); openSuiteTab('convert')"><span class="m-left"><span class="m-ico">📤</span>Xuất PDF sang Word / Excel / PPT / Ảnh...</span></button>
-        <button class="m-item" onclick="closeMenus(); closeActiveTab()"><span class="m-left"><span class="m-ico">✖️</span>Đóng tài liệu</span><span class="m-key">Ctrl+W</span></button>
+        <button class="m-item" onclick="closeMenus(); saveCurrentPdf(false)"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-save"/></svg></span>Lưu</span><span class="m-key">Ctrl+S</span></button>
+        <button class="m-item" onclick="closeMenus(); saveCurrentPdf(true)"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-saveas"/></svg></span>Lưu thành (Chọn nơi lưu khác)...</span><span class="m-key">Shift+Ctrl+S</span></button>
+        <button class="m-item" onclick="closeMenus(); openSaveOtherModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-shield"/></svg></span>Lưu dạng khác (Nén / Chỉ đọc)...</span></button>
+        <button class="m-item" onclick="closeMenus(); openSuiteTab('convert')"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-convert"/></svg></span>Xuất PDF sang Word / Excel / PPT / Ảnh...</span></button>
+        <button class="m-item" onclick="closeMenus(); closeActiveTab()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-xclose"/></svg></span>Đóng tài liệu</span><span class="m-key">Ctrl+W</span></button>
         <div class="m-sep"></div>
-        <button class="m-item" onclick="closeMenus(); openProtectModal()"><span class="m-left"><span class="m-ico">🔒</span>Bảo vệ bằng mật khẩu...</span></button>
-        <button class="m-item" onclick="closeMenus(); printCurrentPdf()"><span class="m-left"><span class="m-ico">🖨️</span>In tài liệu...</span><span class="m-key">Ctrl+P</span></button>
-        <button class="m-item" onclick="closeMenus(); openDocPropertiesModal()"><span class="m-left"><span class="m-ico">ℹ️</span>Thuộc tính tài liệu...</span><span class="m-key">Ctrl+D</span></button>
+        <button class="m-item" onclick="closeMenus(); openProtectModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-lock"/></svg></span>Bảo vệ bằng mật khẩu...</span></button>
+        <button class="m-item" onclick="closeMenus(); printCurrentPdf()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-print"/></svg></span>In tài liệu...</span><span class="m-key">Ctrl+P</span></button>
+        <button class="m-item" onclick="closeMenus(); openDocPropertiesModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-props"/></svg></span>Thuộc tính tài liệu...</span><span class="m-key">Ctrl+D</span></button>
         <div class="m-sep"></div>
         <div id="menuRecentList"></div>
         <div class="m-sep"></div>
-        <button class="m-item" onclick="closeMenus(); openWindowsDefaultAppModal()"><span class="m-left"><span class="m-ico">📌</span>Đặt mở PDF mặc định Windows...</span></button>
-        <button class="m-item" onclick="closeMenus(); openSettingsModal()"><span class="m-left"><span class="m-ico">⚙️</span>Cài đặt &amp; Thư mục lưu...</span><span class="m-key">Ctrl+,</span></button>
-        <button class="m-item" onclick="closeMenus(); requestAppExit()"><span class="m-left"><span class="m-ico">🚪</span>Thoát RinPDF</span><span class="m-key">Ctrl+Q</span></button>
+        <button class="m-item" onclick="closeMenus(); openWindowsDefaultAppModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-pin"/></svg></span>Đặt mở PDF mặc định Windows...</span></button>
+        <button class="m-item" onclick="closeMenus(); openSettingsModal()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-gear"/></svg></span>Cài đặt &amp; Thư mục lưu...</span><span class="m-key">Ctrl+,</span></button>
+        <button class="m-item" onclick="closeMenus(); requestAppExit()"><span class="m-left"><span class="m-ico"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-logout"/></svg></span>Thoát RinPDF</span><span class="m-key">Ctrl+Q</span></button>
       </div>
     </div>
   </div>
@@ -16847,7 +17555,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         <span id="drawerTitle">Tất cả công cụ</span>
       </span>
       <div class="drawer-head-acts">
-        <button class="drawer-close" id="btnSidebarRail" onclick="toggleSidebarRail()" title="Thu gọn / Mở rộng thành Icon Rail">⇄</button>
+        <button class="drawer-close" id="btnSidebarRail" onclick="toggleSidebarRail()" title="Thu gọn / Mở rộng thành Icon Rail"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-rail-swap"/></svg></button>
         <button class="drawer-close" onclick="toggleNavDrawer()" title="Ẩn thanh bên (F4)">×</button>
       </div>
     </div>
@@ -16979,11 +17687,11 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         <div class="suite-divider"></div>
         <div class="suite-sec-lbl">TRANG &amp; LÀM PHẲNG SCAN</div>
         <div class="modify-icon-row">
-          <button class="mod-ico-btn" onclick="openOrganizeGrid()" title="Sắp xếp lưới trang"><span>⊞</span><span>Lưới</span></button>
-          <button class="mod-ico-btn" onclick="rotateCurrentPage(90)" title="Xoay phải 90°"><span>↻</span><span>Xoay</span></button>
-          <button class="mod-ico-btn" onclick="autoOrientPages('page')" title="Tự xoay thẳng"><span>↕</span><span>Thẳng</span></button>
-          <button class="mod-ico-btn" onclick="setTool('crop')" title="Cắt lề trang"><span>✂</span><span>Cắt</span></button>
-          <button class="mod-ico-btn" onclick="openInsertPageModal(null, 'after')" title="Chèn trang"><span>＋</span><span>Chèn</span></button>
+          <button class="mod-ico-btn" onclick="openOrganizeGrid()" title="Sắp xếp lưới trang"><svg class="ic" aria-hidden="true"><use href="#ri-grid"/></svg><span>Lưới</span></button>
+          <button class="mod-ico-btn" onclick="rotateCurrentPage(90)" title="Xoay phải 90°"><svg class="ic" aria-hidden="true"><use href="#ri-rotr"/></svg><span>Xoay</span></button>
+          <button class="mod-ico-btn" onclick="autoOrientPages('page')" title="Tự xoay thẳng"><svg class="ic" aria-hidden="true"><use href="#ri-deskew"/></svg><span>Thẳng</span></button>
+          <button class="mod-ico-btn" onclick="setTool('crop')" title="Cắt lề trang"><svg class="ic" aria-hidden="true"><use href="#ri-crop"/></svg><span>Cắt</span></button>
+          <button class="mod-ico-btn" onclick="openInsertPageModal(null, 'after')" title="Chèn trang"><svg class="ic" aria-hidden="true"><use href="#ri-pageadd"/></svg><span>Chèn</span></button>
         </div>
         <button class="suite-item" onclick="openStraightenModal()"><span class="suite-ico c-blue"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16"/></svg></span><span>Tự làm phẳng trang scan</span></button>
         <button class="suite-item" onclick="openEnhancePageModal()"><span class="suite-ico c-amber"><svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/></svg></span><span>Làm nét &amp; trắng nền scan</span></button>
@@ -17007,7 +17715,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         </div>
 
         <div class="conv-card" id="cc_ppt" onclick="selectConvertGroup('ppt')">
-          <div class="conv-left"><span class="conv-radio"></span><span>PowerPoint</span></div>
+          <div class="conv-left"><span class="conv-radio"></span><svg class="ic" style="color:var(--accent-ruby-hi);"><use href="#ri-ppt"/></svg><span>PowerPoint</span></div>
           <select id="sel_ppt_fmt" class="conv-subsel" onclick="event.stopPropagation(); selectConvertGroup('ppt')" onchange="updateConvertBtnLabel()">
             <option value="pptx_ai" selected>PPTX (AI Slide)</option>
             <option value="pptx_ai_fast">PPTX (AI Nhanh)</option>
@@ -17025,7 +17733,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         </div>
 
         <div class="conv-card" id="cc_img" onclick="selectConvertGroup('img')">
-          <div class="conv-left"><span class="conv-radio"></span><span>Hình ảnh</span></div>
+          <div class="conv-left"><span class="conv-radio"></span><svg class="ic" style="color:var(--accent-cyan-hi);"><use href="#ri-fileimg"/></svg><span>Hình ảnh</span></div>
           <select id="sel_img_fmt" class="conv-subsel" onclick="event.stopPropagation(); selectConvertGroup('img')" onchange="updateConvertBtnLabel()">
             <option value="jpg_ai" selected>JPEG (AI Nét)</option>
             <option value="png_ai">PNG (AI Nét)</option>
@@ -17038,7 +17746,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         </div>
 
         <div class="conv-card" id="cc_other" onclick="selectConvertGroup('other')">
-          <div class="conv-left"><span class="conv-radio"></span><span>Định dạng khác</span></div>
+          <div class="conv-left"><span class="conv-radio"></span><svg class="ic" style="color:var(--text-sub);"><use href="#ri-convert"/></svg><span>Định dạng khác</span></div>
           <select id="sel_other_fmt" class="conv-subsel" onclick="event.stopPropagation(); selectConvertGroup('other')" onchange="updateConvertBtnLabel()">
             <option value="rtf_ai" selected>RTF (AI OCR)</option>
             <option value="txt_ai">TXT (AI OCR)</option>
@@ -17050,7 +17758,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
         </div>
 
         <div class="conv-card" id="cc_notebook" onclick="selectConvertGroup('notebook')" style="border-color:rgba(56,189,248,0.32);">
-          <div class="conv-left"><span class="conv-radio"></span><span style="color:var(--brand-blue);font-weight:700;">📓 Notebook AI</span></div>
+          <div class="conv-left"><span class="conv-radio"></span><svg class="ic" style="color:var(--brand-blue);"><use href="#ri-notebook"/></svg><span style="color:var(--brand-blue);font-weight:700;">Notebook AI</span></div>
           <select id="sel_notebook_fmt" class="conv-subsel" onclick="event.stopPropagation(); selectConvertGroup('notebook')" onchange="updateConvertBtnLabel()">
             <option value="notebooklm_docx" selected>Word (Notebook AI)</option>
             <option value="notebooklm_xlsx">Excel (Notebook AI)</option>
@@ -17071,7 +17779,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
               <option value="vie">Chỉ Tiếng Việt</option>
               <option value="eng">Chỉ Tiếng Anh</option>
             </select>
-            <button class="t-btn" style="width:28px;height:28px;" onclick="openOcrLangModal()" title="Cài đặt động cơ OCR">⚙</button>
+            <button class="t-btn" style="width:28px;height:28px;" onclick="openOcrLangModal()" title="Cài đặt động cơ OCR"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-gear"/></svg></button>
           </div>
         </div>
 
@@ -17079,7 +17787,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
           Chuyển đổi sang DOCX
         </button>
         <button class="btn btn-secondary" style="width:100%;justify-content:center;padding:7px;margin-top:6px;border-radius:9px;font-size:11.8px;" onclick="enqueueActiveDocToBatch()" title="Đưa tệp đang mở vào Hàng đợi chạy nền (không khóa giao diện)">
-          ⚡ Đưa vào Hàng đợi chạy nền
+          <svg class="ic ic-sm" aria-hidden="true"><use href="#ri-bolt"/></svg><span>Đưa vào Hàng đợi chạy nền</span>
         </button>
         <div id="convPanelRes" style="margin-top:8px;"></div>
 
@@ -17099,7 +17807,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
           <button class="fs-chip" onclick="setQuickMark('✕', '#E11D48')"><span class="big" style="color:var(--accent-ruby-hi);">✕</span><span>Dấu chéo</span></button>
           <button class="fs-chip" onclick="setQuickMark('○', '#0EA5E9')"><span class="big" style="color:var(--accent-cyan-hi);">○</span><span>Khoanh</span></button>
           <button class="fs-chip" onclick="setQuickMark('●', '#111827')"><span class="big">●</span><span>Chấm</span></button>
-          <button class="fs-chip" onclick="setQuickDate()"><span class="big">📅</span><span>Hôm nay</span></button>
+          <button class="fs-chip" onclick="setQuickDate()"><svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-calendar"/></svg><span>Hôm nay</span></button>
         </div>
 
         <button class="suite-item highlight-item" style="margin-top:6px;" onclick="openVgcaTokenModal()"><span class="suite-ico"><svg class="ic3d"><use href="#ic3d-sign"/></svg></span><span>Ký số USB Token / VGCA</span></button>
@@ -17185,7 +17893,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
             <div class="home-hero">
               <h1 aria-label="Chào mừng đến với RinPDF">Chào mừng đến với <span class="rin-w-cyan">Rin</span><span class="rin-w-ruby">PDF</span></h1>
               <p>Đọc đa tab siêu mượt 100x, hiển thị trọn trang A4, AI Vision OCR tự đồng bộ tiếng Việt (Unicode / TCVN3 / VNI), ký số USB Token/VGCA và nén PDF thông minh.</p>
-              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.4.3 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
+              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.0 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
             </div>
           </div>
           <div class="home-banner-actions">
@@ -17484,7 +18192,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
             <button type="button" class="ite-btn" id="iteItalic" onclick="toggleIteFlag('italic')" style="font-style:italic;">I</button>
             <button type="button" class="ite-btn" id="iteUnderline" onclick="toggleIteFlag('underline')" style="text-decoration:underline;">U</button>
             <input type="color" id="iteColor" value="#DC2626" style="width:24px;height:24px;border:none;background:none;cursor:pointer;" oninput="syncInlineTextStyle()">
-            <button type="button" class="ite-btn" onclick="pasteCleanIntoInlineText()" title="Dán văn bản sạch từ Clipboard (tự đồng bộ tiếng Việt)">📋</button>
+            <button type="button" class="ite-btn" onclick="pasteCleanIntoInlineText()" title="Dán văn bản sạch từ Clipboard (tự đồng bộ tiếng Việt)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-clipboard"/></svg></button>
             <button type="button" class="ite-btn ok" onclick="commitInlineText()">✓</button>
             <button type="button" class="ite-btn cancel" onclick="cancelInlineText()">✕</button>
           </div>
@@ -17506,18 +18214,18 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
     <!-- CONTINUOUS / TWO-PAGE / FOUR-PAGE VIEW -->
     <div class="multi-view-wrap" id="multiViewWrap"></div>
 
-    <!-- THANH ĐIỀU KHIỂN NỔI KÍNH MỜ TRÊN CANVAS PDF (FLOATING GLASS VIEWER CONTROL BAR) -->
+    <!-- THANH ĐIỀU KHIỂN NỔI KÍNH MỜ TRÊN CANVAS PDF (FLOATING LIQUID GLASS VIEWER CAPSULE) -->
     <div class="floating-pdf-bar" id="floatingPdfBar" role="toolbar" aria-label="Điều khiển nhanh trang PDF">
-      <button type="button" class="fpb-btn" onclick="stepPage(-1)" title="Trang trước">◀</button>
+      <button type="button" class="fpb-btn" onclick="stepPage(-1)" title="Trang trước"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-chev-left"/></svg></button>
       <span class="fpb-mono" id="fpbPageCounter">1 / 1</span>
-      <button type="button" class="fpb-btn" onclick="stepPage(1)" title="Trang sau">▶</button>
+      <button type="button" class="fpb-btn" onclick="stepPage(1)" title="Trang sau"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-chev-right"/></svg></button>
       <span class="fpb-div"></span>
-      <button type="button" class="fpb-btn" onclick="changeZoom(-0.15)" title="Thu nhỏ (Ctrl+-)">−</button>
+      <button type="button" class="fpb-btn" onclick="changeZoom(-0.15)" title="Thu nhỏ (Ctrl+-)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-minus"/></svg></button>
       <span class="fpb-mono" id="fpbZoomLabel">100%</span>
-      <button type="button" class="fpb-btn" onclick="changeZoom(0.15)" title="Phóng to (Ctrl++)">+</button>
-      <button type="button" class="fpb-btn hide-sm" onclick="fitZoom('width')" title="Vừa chiều rộng (Ctrl+2)">↔ Rộng</button>
-      <button type="button" class="fpb-btn hide-sm" id="btnCadWheelZoom" onclick="toggleCadWheelZoomMode()" title="Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo di chuyển bản vẽ">📐 Bản vẽ</button>
-      <button type="button" class="fpb-btn hide-sm" onclick="rotateCurrentPage(90)" title="Xoay phải 90°">↻</button>
+      <button type="button" class="fpb-btn" onclick="changeZoom(0.15)" title="Phóng to (Ctrl++)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-plus"/></svg></button>
+      <button type="button" class="fpb-btn hide-sm" onclick="fitZoom('width')" title="Vừa chiều rộng (Ctrl+2)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fitw"/></svg><span>Rộng</span></button>
+      <button type="button" class="fpb-btn hide-sm" id="btnCadWheelZoom" onclick="toggleCadWheelZoomMode()" title="Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo di chuyển bản vẽ"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-blueprint"/></svg><span>Bản vẽ</span></button>
+      <button type="button" class="fpb-btn hide-sm" onclick="rotateCurrentPage(90)" title="Xoay phải 90°"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-rotr"/></svg></button>
       <span class="fpb-div hide-sm"></span>
       <button type="button" class="fpb-btn hide-sm active" id="pm_orig" onclick="setPaperMode('orig')" title="Giấy trắng gốc">Gốc</button>
       <button type="button" class="fpb-btn hide-sm" id="pm_warm" onclick="setPaperMode('warm')" title="Giấy ấm bảo vệ mắt">Ấm</button>
@@ -17558,21 +18266,21 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
 
     <div class="rtp-head">
       <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;">
-        <span>📑</span>
+        <svg class="ic ic-sm" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-thumbs"/></svg>
         <span class="rtp-title-txt">Trang thu nhỏ</span>
       </span>
       <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
         <span class="rtp-count" id="rightThumbsCount">0 tr.</span>
-        <button type="button" class="t-btn" onclick="openOrganizeGrid()" title="Sắp xếp trang dạng lưới">⊞</button>
+        <button type="button" class="t-btn" onclick="openOrganizeGrid()" title="Sắp xếp trang dạng lưới"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-grid"/></svg></button>
       </div>
     </div>
     <div class="pane-mini-bar">
       <button type="button" onclick="openInsertPageModal(null, 'after')" title="Chèn trang mới">+<span class="rtp-insert-word"> Chèn</span></button>
-      <button type="button" onclick="moveCurPage(-1)" title="Đẩy trang lên">▲</button>
-      <button type="button" onclick="moveCurPage(1)" title="Đẩy trang xuống">▼</button>
-      <button type="button" onclick="openDeleteAnyPageModal()" style="color:var(--accent-ruby-hi);" title="Xóa trang">🗑</button>
-      <button type="button" onclick="rotateCurrentPage(270)" title="Xoay trái 90°">↺</button>
-      <button type="button" onclick="rotateCurrentPage(90)" title="Xoay phải 90°">↻</button>
+      <button type="button" onclick="moveCurPage(-1)" title="Đẩy trang lên"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-up"/></svg></button>
+      <button type="button" onclick="moveCurPage(1)" title="Đẩy trang xuống"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-down"/></svg></button>
+      <button type="button" onclick="openDeleteAnyPageModal()" style="color:var(--accent-ruby-hi);" title="Xóa trang"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-trash"/></svg></button>
+      <button type="button" onclick="rotateCurrentPage(270)" title="Xoay trái 90°"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-rotl"/></svg></button>
+      <button type="button" onclick="rotateCurrentPage(90)" title="Xoay phải 90°"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-rotr"/></svg></button>
     </div>
     <div class="pane-tip">Kéo thả đổi thứ tự • Chuột phải mở Menu</div>
     <div class="thumbs-scroll" id="thumbsBox" ondragover="event.preventDefault()" ondrop="onThumbsContainerDrop(event)"></div>
@@ -17585,7 +18293,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
     <button class="sb-btn sb-doc-only active" id="vm_continuous" onclick="setViewMode('continuous')" title="Chế độ Cuộn liên tục (Mặc định)">Cuộn</button>
     <button class="sb-btn sb-doc-only" id="vm_two" onclick="setViewMode('two')" title="Chế độ Hai trang song song (tự phóng 130%)">Hai trang</button>
     <button class="sb-btn sb-doc-only" id="vm_multi" onclick="openMultiPageMenu(event, this)" title="Chế độ Đa trang (chọn 4, 6, 8, 10 hoặc 12 trang)"><span>Đa trang</span><span class="vm-multi-badge" id="sbMultiCntLbl" data-no-i18n="1">4▾</span></button>
-    <button class="sb-btn sb-doc-only" onclick="toggleFullscreen()" title="Toàn màn hình (F11)">⛶</button>
+    <button class="sb-btn sb-doc-only" onclick="toggleFullscreen()" title="Toàn màn hình (F11)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fullscreen"/></svg></button>
     <span class="sb-sep sb-doc-only">|</span>
     <span id="sbDocInfo">Sẵn sàng</span>
   </div>
@@ -17623,13 +18331,13 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
     <div class="sb-zoom-cluster sb-doc-only">
       <span class="sb-sep">|</span>
       <button class="sb-btn" onclick="setZoomValue(1.0)" title="100% — Vừa trọn trang A4 (Ctrl+1)">1:1</button>
-      <button class="sb-btn" onclick="fitZoom('width')" title="Vừa chiều rộng khung (Ctrl+2)">↔</button>
-      <button class="sb-btn" onclick="fitZoom('page')" title="Vừa trọn trang A4 (Ctrl+0)">⛶</button>
+      <button class="sb-btn" onclick="fitZoom('width')" title="Vừa chiều rộng khung (Ctrl+2)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fitw"/></svg></button>
+      <button class="sb-btn" onclick="fitZoom('page')" title="Vừa trọn trang A4 (Ctrl+0)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fitp"/></svg></button>
       <select id="zoomSelect" class="zoom-sel" onchange="setZoomValue(parseFloat(this.value))">
         <option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.3">130%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option><option value="6">600%</option>
       </select>
-      <button class="sb-btn" onclick="changeZoom(-0.15)" title="Thu nhỏ">−</button>
-      <button class="sb-btn" onclick="changeZoom(0.15)" title="Phóng to">+</button>
+      <button class="sb-btn" onclick="changeZoom(-0.15)" title="Thu nhỏ"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-minus"/></svg></button>
+      <button class="sb-btn" onclick="changeZoom(0.15)" title="Phóng to"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-plus"/></svg></button>
     </div>
   </div>
 </footer>
@@ -17678,7 +18386,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
 <div class="modal-backdrop" id="sigModal">
   <div class="modal-box" style="max-width:540px;">
     <div class="modal-header">
-      <h3>✒️ Ký tên tay trực tiếp hoặc Chèn ảnh Chữ ký / Con dấu</h3>
+      <h3><svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-sign"/></svg><span>Ký tên tay trực tiếp hoặc Chèn ảnh Chữ ký / Con dấu</span></h3>
       <button class="modal-close" onclick="closeSigModal()">×</button>
     </div>
     <div class="modal-body">
@@ -17697,7 +18405,7 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
             <option value="4.6">Đậm</option>
           </select>
         </div>
-        <button class="btn btn-secondary" type="button" onclick="clearSigCanvas()">↺ Ký lại</button>
+        <button class="btn btn-secondary" type="button" onclick="clearSigCanvas()"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-rotl"/></svg><span>Ký lại</span></button>
       </div>
       <div class="sub-card" style="margin-bottom:0;">
         <div class="sub-title">Hoặc tải ảnh chữ ký / con dấu (Tự động xóa nền trắng)</div>
@@ -17724,8 +18432,8 @@ body.reduced-motion .present-overlay.open, body.reduced-motion .present-img { an
       <span class="tf-status-pill" id="tfStatusPill">• Sẵn sàng</span>
     </div>
     <div style="display:inline-flex;align-items:center;gap:3px;">
-      <button type="button" class="icon-act-btn" id="btnPinTrayFlyout" onclick="togglePinTrayFlyout()" title="Ghim cố định khay tác vụ nhanh">📌</button>
-      <button type="button" class="icon-act-btn" onclick="expandWorkspaceFromTray()" title="Mở rộng giao diện chi tiết">⤢</button>
+      <button type="button" class="icon-act-btn" id="btnPinTrayFlyout" onclick="togglePinTrayFlyout()" title="Ghim cố định khay tác vụ nhanh"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-pin"/></svg></button>
+      <button type="button" class="icon-act-btn" onclick="expandWorkspaceFromTray()" title="Mở rộng giao diện chi tiết"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-expand"/></svg></button>
     </div>
   </div>
 
@@ -20752,6 +21460,7 @@ function openMultiPageMenu(ev, anchorEl) {
       const selected = isMultiNow && curCnt === n;
       return {
         label: `${n} trang`,
+        icon: "ri-vfour",
         bold: selected,
         hint: `${selected ? "✓ " : ""}${gd.cols} × ${gd.rows}`,
         run: () => setMultiPageCount(n, false)
@@ -23681,18 +24390,21 @@ let wmLogoFile = null;
 function openWatermarkModal() {
   if (!getDoc()) { showToast("⚠️ Hãy mở tệp PDF trước!"); return; }
   wmLogoFile = null;
-  document.getElementById("modalTitle").innerHTML = `<span>🛡️</span><span>Đóng dấu Bản quyền (Logo tự động xóa phông & bế tỉa)</span>`;
+  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-shield"/></svg><span>Đóng dấu Bản quyền (Logo tự động xóa phông &amp; bế tỉa)</span>`;
   document.getElementById("modalBody").innerHTML = `
-    <div class="sub-card"><div class="sub-title">1. Logo bản quyền riêng (Tự động xóa phông nền nhẹ & bế tỉa đều đẹp)</div>
+    <div class="sub-card"><div class="sub-title">1. Logo bản quyền riêng (Tự động xóa phông nền nhẹ &amp; bế tỉa đều đẹp)</div>
       <input type="file" accept="image/*" class="form-control" style="width:100%;margin-bottom:8px;" onchange="wmLogoFile=this.files[0]; previewWmLogo()">
       <div class="form-grid">
         <div class="form-group"><label class="form-label">Độ nhạy xóa phông: <span id="wmSL">34</span></label><input id="wmSens" type="range" min="0" max="90" value="34" oninput="document.getElementById('wmSL').textContent=this.value; previewWmLogo()"></div>
         <div class="form-group"><label class="form-label">Độ mờ Logo: <span id="wmOL">28%</span></label><input id="wmOp" type="range" min="10" max="100" value="28" oninput="document.getElementById('wmOL').textContent=this.value+'%'; previewWmLogo()"></div>
         <div class="form-group"><label class="form-label">Vị trí đặt Logo:</label><select id="wmPos" class="form-control"><option value="center">Chính giữa trang</option><option value="tile">Lưới chéo toàn trang (2×3)</option><option value="top_right">Trên - Phải</option><option value="bottom_right">Dưới - Phải</option><option value="top_left">Trên - Trái</option><option value="bottom_left">Dưới - Trái</option></select></div>
-        <div class="form-group"><label class="form-label">Kích thước (%) & Góc xoay:</label><div style="display:flex;gap:6px;"><input id="wmScale" type="number" value="36" min="10" max="80" class="form-control" style="width:50%;"><input id="wmAngle" type="number" value="0" min="-180" max="180" class="form-control" style="width:50%;" onchange="previewWmLogo()"></div></div>
+        <div class="form-group"><label class="form-label">Kích thước (%) &amp; Góc xoay:</label><div style="display:flex;gap:6px;"><input id="wmScale" type="number" value="36" min="10" max="80" class="form-control" style="width:50%;"><input id="wmAngle" type="number" value="0" min="-180" max="180" class="form-control" style="width:50%;" onchange="previewWmLogo()"></div></div>
       </div>
-      <label style="font-size:12.2px;font-weight:600;"><input type="checkbox" id="wmInner" onchange="previewWmLogo()"> Xóa luôn nền trắng bên trong khung/chữ</label>
-      <div class="logo-preview" id="wmLogoPreview"><span style="font-size:12px;color:#64748B;">Chọn logo để xem trước tách nền & bế tỉa Realtime</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+        <label style="font-size:12.2px;font-weight:600;cursor:pointer;"><input type="checkbox" id="wmInner" onchange="previewWmLogo()"> Xóa luôn nền trắng bên trong khung/chữ</label>
+        <label style="font-size:12.2px;font-weight:600;cursor:pointer;"><input type="checkbox" id="wmSquircle" onchange="previewWmLogo()"> Bo góc mượt Squircle</label>
+      </div>
+      <div class="logo-preview" id="wmLogoPreview"><span style="font-size:12px;color:#64748B;">Chọn logo để xem trước tách nền &amp; bế tỉa Realtime</span></div>
     </div>
     <div class="sub-card" style="margin-bottom:0;"><div class="sub-title">2. Dòng chữ bản quyền chéo (Tùy chọn)</div>
       <div class="form-grid" style="margin-bottom:0;"><input id="wmText" class="form-control" placeholder="VD: BẢN LƯU NỘI BỘ - BQLDA ĐỒNG NAI"><input id="wmCol" type="color" value="#DC2626" class="form-control" style="height:38px;padding:2px;"></div>
@@ -23702,7 +24414,7 @@ function openWatermarkModal() {
 }
 async function previewWmLogo() {
   if (!wmLogoFile) return;
-  const fd = new FormData(); fd.append("logo", wmLogoFile); fd.append("sensitivity", document.getElementById("wmSens").value); fd.append("remove_inner", document.getElementById("wmInner").checked); fd.append("opacity", (parseInt(document.getElementById("wmOp").value)/100).toFixed(2)); fd.append("angle", document.getElementById("wmAngle").value||0);
+  const fd = new FormData(); fd.append("logo", wmLogoFile); fd.append("sensitivity", document.getElementById("wmSens").value); fd.append("remove_inner", document.getElementById("wmInner").checked); fd.append("squircle_corners", !!(document.getElementById("wmSquircle") && document.getElementById("wmSquircle").checked)); fd.append("opacity", (parseInt(document.getElementById("wmOp").value)/100).toFixed(2)); fd.append("angle", document.getElementById("wmAngle").value||0);
   const r = await fetch("/api/tool/clean_logo_preview", { method: "POST", body: fd });
   const d = await r.json(); if (d.success) document.getElementById("wmLogoPreview").innerHTML = `<img src="${d.data_url}">`;
 }
@@ -23710,6 +24422,7 @@ async function applyWatermarkDoc() {
   const st = getDoc(); if (!st) return;
   const fd = new FormData(); if (wmLogoFile) fd.append("logo", wmLogoFile);
   fd.append("sensitivity", document.getElementById("wmSens").value); fd.append("remove_inner", document.getElementById("wmInner").checked);
+  fd.append("squircle_corners", !!(document.getElementById("wmSquircle") && document.getElementById("wmSquircle").checked));
   fd.append("opacity", (parseInt(document.getElementById("wmOp").value)/100).toFixed(2)); fd.append("scale_pct", document.getElementById("wmScale").value);
   fd.append("position", document.getElementById("wmPos").value); fd.append("angle", document.getElementById("wmAngle").value||0);
   fd.append("text", document.getElementById("wmText").value); fd.append("color", document.getElementById("wmCol").value);
@@ -25880,7 +26593,7 @@ function openAboutModal() {
   const logs = sysStatus.changelog || [];
   const latestLog = logs.length ? logs[0] : null;
   const olderLogs = logs.length > 1 ? logs.slice(1) : [];
-  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.4.3 Pro").replace(/^[vV]\s*/, ""));
+  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.0 Pro").replace(/^[vV]\s*/, ""));
   const qrUrl = `https://img.vietqr.io/image/${dn.bank_code}-${dn.account_no}-compact2.png?addInfo=${encodeURIComponent(dn.note)}&accountName=${encodeURIComponent(dn.account_name)}`;
   document.getElementById("modalTitle").innerHTML = `<span>📜</span><span>Bản quyền, Lịch sử cập nhật &amp; Donate Cafe</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -25968,7 +26681,7 @@ async function checkAppUpdateSilently() {
 
 async function openUpdateModal(forceCheck) {
   stopUpdateProgressPoll();
-  const curV = (sysStatus.version || "5.4.3 Pro");
+  const curV = (sysStatus.version || "5.5.0 Pro");
   const repoUrl = (sysStatus.github_url || "https://github.com/RinPT95/RinPDF-Pro");
   document.getElementById("modalTitle").innerHTML = `<span>🔄</span><span>Cập nhật phần mềm · RinPDF Pro</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -26005,7 +26718,7 @@ async function openUpdateModal(forceCheck) {
 function renderUpdateModalContent(d, fallbackRepo) {
   const repoUrl = (d && d.repo_url) || fallbackRepo || "https://github.com/RinPT95/RinPDF-Pro";
   const relUrl = (d && d.release_url) || (repoUrl + "/releases");
-  const curV = (d && d.current_version) || (sysStatus.version || "5.4.3");
+  const curV = (d && d.current_version) || (sysStatus.version || "5.5.0");
 
   if (!d || !d.success) {
     document.getElementById("modalBody").innerHTML = `
@@ -26192,7 +26905,7 @@ async function triggerInstallDownloadedUpdate() {
 
 function openShortcutsModal() {
   const hk = Object.assign({}, DEFAULT_TOOL_SHORTCUTS, sysStatus.tool_shortcuts || {});
-  document.getElementById("modalTitle").innerHTML = `<span>⌨️</span><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.4.3</span>`;
+  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.0</span>`;
   document.getElementById("modalBody").innerHTML = `
     <div class="sub-card">
       <div class="sub-title">🛠️ Phím tắt nhanh các Công cụ Biên tập (tùy chỉnh được trong Ctrl+,)</div>
@@ -26530,7 +27243,7 @@ function renderCommandPaletteList() {
     { id: "cad_zoom", label: "Chế độ Bản vẽ CAD (Lăn chuột Zoom & Kéo chuột giữa)", sub: "CAD Blueprint Pan & Zoom", run: () => toggleCadWheelZoomMode() },
     { id: "deskew", label: "Tự cân bằng / nắn thẳng trang nghiêng", sub: "Auto Deskew", run: () => openAutoDeskewModal() },
     { id: "lang", label: "Đổi ngôn ngữ giao diện Tiếng Việt / English", sub: "VI · EN", run: () => toggleUiLanguage() },
-    { id: "about", label: "Bản quyền & Lịch sử cập nhật", sub: "RinPDF Pro v5.4.3", run: () => openAboutModal() }
+    { id: "about", label: "Bản quyền & Lịch sử cập nhật", sub: "RinPDF Pro v5.5.0", run: () => openAboutModal() }
   ];
   const all = extraCmds.concat(ALL_PINNABLE_TOOLS);
   cmdFilteredItems = q ? all.filter(it => (it.label + " " + it.sub).toLowerCase().includes(q)) : all;
@@ -26915,12 +27628,15 @@ function runCustomCtxAction(actKey, ev) {
 function _buildCtxMenuItemHtml(item, seqObj) {
   if (!item) return "";
   if (item.sep) return `<div class="rin-ctx-sep" role="separator"></div>`;
+  const icoHtml = item.icon
+    ? `<span class="ctx-ico" aria-hidden="true"><svg class="ic ic-sm" aria-hidden="true"><use href="#${_escapeHtmlSafe(item.icon)}"/></svg></span>`
+    : "";
   if (Array.isArray(item.submenu) && item.submenu.length) {
     const subHtml = item.submenu.map(subIt => _buildCtxMenuItemHtml(subIt, seqObj)).join("");
     return `
       <div class="rin-ctx-subwrap" onmouseenter="this.classList.add('sub-open')" onmouseleave="this.classList.remove('sub-open')">
         <button type="button" class="rin-ctx-item has-sub" role="menuitem" aria-haspopup="true">
-          <span>${_escapeHtmlSafe(item.label)}</span>
+          <span class="rin-ctx-item-left">${icoHtml}<span>${_escapeHtmlSafe(item.label)}</span></span>
           <span style="font-size:11px;color:var(--text-muted);">▸</span>
         </button>
         <div class="rin-ctx-submenu" role="menu">${subHtml}</div>
@@ -26933,7 +27649,7 @@ function _buildCtxMenuItemHtml(item, seqObj) {
   if (item.danger) cls.push("danger");
   return `
     <button type="button" class="${cls.join(" ")}" role="menuitem" data-ctx-key="${key}" onclick="runCustomCtxAction('${key}', event)">
-      <span>${_escapeHtmlSafe(item.label)}</span>
+      <span class="rin-ctx-item-left">${icoHtml}<span>${_escapeHtmlSafe(item.label)}</span></span>
       ${item.hint ? `<span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);">${_escapeHtmlSafe(item.hint)}</span>` : ""}
     </button>`;
 }
@@ -27056,31 +27772,33 @@ function openTrayContextMenu(ev) {
   openCustomContextMenu(ev, {
     title: statusLbl,
     items: [
-      { label: "Mở giao diện chính", bold: true, run: () => expandWorkspaceFromTray() },
-      { label: "Mở tệp PDF nhanh...", hint: "Ctrl+O", run: () => { expandWorkspaceFromTray(); triggerOpenPdf(); } },
+      { label: "Mở giao diện chính", icon: "ri-home", bold: true, run: () => expandWorkspaceFromTray() },
+      { label: "Mở tệp PDF nhanh...", icon: "ri-open", hint: "Ctrl+O", run: () => { expandWorkspaceFromTray(); triggerOpenPdf(); } },
       { sep: true },
       {
         label: "Chuyển đổi nhanh",
+        icon: "ri-convert",
         submenu: [
-          { label: "PDF sang Word (.docx)", run: () => triggerBatchFilesPicker("docx") },
-          { label: "PDF sang Excel (.xlsx)", run: () => triggerBatchFilesPicker("xlsx") },
-          { label: "AI OCR Tiếng Việt", run: () => triggerBatchFilesPicker("ocr") },
-          { label: "Nén PDF thông minh", run: () => triggerBatchFilesPicker("compress") }
+          { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => triggerBatchFilesPicker("docx") },
+          { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => triggerBatchFilesPicker("xlsx") },
+          { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => triggerBatchFilesPicker("ocr") },
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => triggerBatchFilesPicker("compress") }
         ]
       },
       {
         label: batchQueueState.paused
           ? `Tiếp tục hàng đợi (${activeCnt} tệp)`
           : `Tạm dừng hàng đợi (${activeCnt} tệp)`,
+        icon: "ri-tray",
         run: () => toggleQueuePauseResume()
       },
-      { label: "Mở thư mục xuất tệp", run: () => openOutputFolderQuick() },
+      { label: "Mở thư mục xuất tệp", icon: "ri-folder", run: () => openOutputFolderQuick() },
       { sep: true },
-      { label: `Giao diện: ${curThemeLbl} (Đổi)`, run: () => toggleTheme() },
-      { label: "Cập nhật phần mềm", run: () => openUpdateModal(true) },
-      { label: "Cài đặt", hint: "Ctrl+,", run: () => openSettingsModal() },
+      { label: `Giao diện: ${curThemeLbl} (Đổi)`, icon: "ri-theme", run: () => toggleTheme() },
+      { label: "Cập nhật phần mềm", icon: "ri-update", run: () => openUpdateModal(true) },
+      { label: "Cài đặt", icon: "ri-gear", hint: "Ctrl+,", run: () => openSettingsModal() },
       { sep: true },
-      { label: "Thoát RinPDF", danger: true, hint: "Ctrl+Q", run: () => requestAppExit() }
+      { label: "Thoát RinPDF", icon: "ri-logout", danger: true, hint: "Ctrl+Q", run: () => requestAppExit() }
     ]
   });
 }
@@ -27092,31 +27810,33 @@ function openPageContextMenu(ev) {
   openCustomContextMenu(ev, {
     title: `${normalizeVietnameseTextJS(st.info.filename)} · Trang ${pNum}/${st.info.page_count}`,
     items: [
-      { label: "Sửa chữ PDF gốc tại trang này", bold: true, run: () => setTool("edit_pdf") },
-      { label: "Thêm chữ mới", hint: "Ctrl+E", run: () => setTool("text") },
-      { label: "Cục tẩy đồng màu giấy", hint: "Ctrl+R", run: () => setTool("eraser") },
+      { label: "Sửa chữ PDF gốc tại trang này", icon: "ri-textedit", bold: true, run: () => setTool("edit_pdf") },
+      { label: "Thêm chữ mới", icon: "ri-addtext", hint: "Ctrl+E", run: () => setTool("text") },
+      { label: "Cục tẩy đồng màu giấy", icon: "ri-eraser", hint: "Ctrl+R", run: () => setTool("eraser") },
       { sep: true },
       {
         label: "Chuyển đổi nhanh chạy nền",
+        icon: "ri-convert",
         submenu: [
-          { label: "PDF sang Word (.docx)", run: () => enqueueActiveDocToBatch("docx") },
-          { label: "PDF sang Excel (.xlsx)", run: () => enqueueActiveDocToBatch("xlsx") },
-          { label: "AI OCR Tiếng Việt", run: () => enqueueActiveDocToBatch("ocr") },
-          { label: "Nén PDF thông minh", run: () => enqueueActiveDocToBatch("compress") }
+          { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => enqueueActiveDocToBatch("docx") },
+          { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => enqueueActiveDocToBatch("xlsx") },
+          { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => enqueueActiveDocToBatch("ocr") },
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueActiveDocToBatch("compress") }
         ]
       },
-      { label: "Xoay phải trang này 90°", run: () => rotateCurrentPage(90) },
-      { label: "Ký số USB Token / VGCA...", run: () => openVgcaTokenModal() },
+      { label: "Xoay phải trang này 90°", icon: "ri-rotr", run: () => rotateCurrentPage(90) },
+      { label: "Ký số USB Token / VGCA...", icon: "ri-token", run: () => openVgcaTokenModal() },
       {
         label: "Chế độ trang đọc bảo vệ mắt",
+        icon: "ri-paper",
         submenu: [
-          { label: "📃 Giấy trắng gốc", run: () => setPaperMode("orig") },
-          { label: "🌅 Giấy ấm dịu mắt", run: () => setPaperMode("warm") },
-          { label: "🌙 Đảo tối ban đêm", run: () => setPaperMode("dark") }
+          { label: "Giấy trắng gốc", icon: "ri-paper", run: () => setPaperMode("orig") },
+          { label: "Giấy ấm dịu mắt", icon: "ri-warm", run: () => setPaperMode("warm") },
+          { label: "Đảo tối ban đêm", icon: "ri-moon", run: () => setPaperMode("dark") }
         ]
       },
       { sep: true },
-      { label: "Lưu tệp PDF", hint: "Ctrl+S", run: () => saveCurrentPdf(false) }
+      { label: "Lưu tệp PDF", icon: "ri-save", hint: "Ctrl+S", run: () => saveCurrentPdf(false) }
     ]
   });
 }
@@ -27128,16 +27848,16 @@ function openThumbContextMenu(ev, pageIdx) {
   openCustomContextMenu(ev, {
     title: `Quản lý Trang ${idx + 1} / ${st.info.page_count}`,
     items: [
-      { label: `Mở xem Trang ${idx + 1}`, bold: true, run: () => { closeOrganizeGrid(true); setViewMode("single", true); loadPage(idx); } },
-      { label: "Xoay phải 90°", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgRotateSelected(90); } },
-      { label: "Xoay trái 90°", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgRotateSelected(270); } },
-      { label: `Nắn thẳng Trang ${idx + 1} (Không méo chữ)`, run: () => deskewSinglePageQuick(idx) },
-      { label: `Làm phẳng Trang ${idx + 1} (Scan / Chụp)...`, run: () => openStraightenModal(idx) },
+      { label: `Mở xem Trang ${idx + 1}`, icon: "ri-fitp", bold: true, run: () => { closeOrganizeGrid(true); setViewMode("single", true); loadPage(idx); } },
+      { label: "Xoay phải 90°", icon: "ri-rotr", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgRotateSelected(90); } },
+      { label: "Xoay trái 90°", icon: "ri-rotl", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgRotateSelected(270); } },
+      { label: `Nắn thẳng Trang ${idx + 1} (Không méo chữ)`, icon: "ri-deskew", run: () => deskewSinglePageQuick(idx) },
+      { label: `Làm phẳng Trang ${idx + 1} (Scan / Chụp)...`, icon: "ri-dewarp", run: () => openStraightenModal(idx) },
       { sep: true },
-      { label: `Chèn trang mới sau Trang ${idx + 1}...`, run: () => openInsertPageModal(idx, "after") },
-      { label: `Trích xuất riêng Trang ${idx + 1}`, run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgExtractSelected(); } },
+      { label: `Chèn trang mới sau Trang ${idx + 1}...`, icon: "ri-pageadd", run: () => openInsertPageModal(idx, "after") },
+      { label: `Trích xuất riêng Trang ${idx + 1}`, icon: "ri-extract", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgExtractSelected(); } },
       { sep: true },
-      { label: `Xóa Trang ${idx + 1}`, danger: true, run: () => deletePageImmediate(idx) }
+      { label: `Xóa Trang ${idx + 1}`, icon: "ri-trash", danger: true, run: () => deletePageImmediate(idx) }
     ]
   });
 }
@@ -27147,21 +27867,39 @@ function openRecentFileContextMenu(ev, encPath, encName) {
   openCustomContextMenu(ev, {
     title: fname,
     items: [
-      { label: "Mở đọc tài liệu này", bold: true, run: () => openPdfByPath(encPath, true) },
+      { label: "Mở đọc tài liệu này", icon: "ri-open", bold: true, run: () => openPdfByPath(encPath, true) },
       {
         label: "Chuyển đổi nhanh chạy nền",
+        icon: "ri-convert",
         submenu: [
-          { label: "PDF sang Word (.docx)", run: () => enqueueDiskPathToBatch(encPath, "docx") },
-          { label: "PDF sang Excel (.xlsx)", run: () => enqueueDiskPathToBatch(encPath, "xlsx") },
-          { label: "AI OCR Tiếng Việt", run: () => enqueueDiskPathToBatch(encPath, "ocr") },
-          { label: "Nén PDF thông minh", run: () => enqueueDiskPathToBatch(encPath, "compress") }
+          { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => enqueueDiskPathToBatch(encPath, "docx") },
+          { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => enqueueDiskPathToBatch(encPath, "xlsx") },
+          { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => enqueueDiskPathToBatch(encPath, "ocr") },
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueDiskPathToBatch(encPath, "compress") }
         ]
       },
       { sep: true },
-      { label: "Mở thư mục chứa tệp", run: () => openFolderEncoded(encPath) }
+      { label: "Mở thư mục chứa tệp", icon: "ri-folder", run: () => openFolderEncoded(encPath) }
     ]
   });
 }
+
+// 120FPS Passive Fast-Scroll GPU Guard (tạm tắt hover repaint khi đang cuộn nhanh tài liệu hàng trăm trang)
+(function _initFastScrollGpuGuard() {
+  const sw = document.getElementById("stageWrap");
+  if (!sw) return;
+  let _fsTimer = null;
+  sw.addEventListener("scroll", () => {
+    if (!document.body.classList.contains("is-fast-scrolling")) {
+      document.body.classList.add("is-fast-scrolling");
+    }
+    if (_fsTimer) clearTimeout(_fsTimer);
+    _fsTimer = setTimeout(() => {
+      document.body.classList.remove("is-fast-scrolling");
+      _fsTimer = null;
+    }, 110);
+  }, { passive: true });
+})();
 
 renderPinnedTools();
 
@@ -27191,7 +27929,7 @@ def find_free_port(start_port: int = 5181) -> int:
 def _ensure_runtime_ico_path() -> Optional[str]:
     """Tìm hoặc tự động tạo biểu tượng rinpdf_logo.ico (Logo RP 3D Glass 2026) để gắn lên Thanh tiêu đề, Taskbar & Khay hệ thống Windows."""
     # Dọn các tệp icon tạm bản cũ trong TEMP_WORK_DIR để tránh Windows nạp lại logo cũ
-    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico"):
+    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico"):
         try:
             (TEMP_WORK_DIR / legacy_nm).unlink(missing_ok=True)
         except Exception:
@@ -27199,7 +27937,7 @@ def _ensure_runtime_ico_path() -> Optional[str]:
     asset_ico = _find_brand_asset("rinpdf_logo.ico")
     if asset_ico is not None and asset_ico.exists() and asset_ico.stat().st_size > 500:
         return str(asset_ico)
-    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v543.ico"
+    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v550.ico"
     if cached_ico.exists() and cached_ico.stat().st_size > 500:
         return str(cached_ico)
     try:
@@ -27929,9 +28667,18 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--selftest" in sys.argv:
         _SUPPRESS_RECENT_FILES = True
-        assert APP_NAME == "RinPDF" and APP_VERSION == "5.4.3 Pro", f"Version mismatch: {APP_VERSION}"
-        assert len(APP_CHANGELOG) >= 16, f"Expected full historical changelog (>=16 versions), got {len(APP_CHANGELOG)}"
+        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.0 Pro", f"Version mismatch: {APP_VERSION}"
+        assert len(APP_CHANGELOG) >= 17, f"Expected full historical changelog (>=17 versions), got {len(APP_CHANGELOG)}"
         assert GITHUB_OWNER == "RinPT95" and GITHUB_REPO == "RinPDF-Pro", "GitHub repo mismatch"
+        assert "--lg-blur-primary:" in HTML_TEMPLATE and "--lg-blur-elevated:" in HTML_TEMPLATE and "--lg-refract-inset:" in HTML_TEMPLATE
+        if HAS_PIL and HAS_NUMPY:
+            _t_im = Image.new("RGB", (64, 64), (248, 248, 250))
+            ImageDraw.Draw(_t_im).ellipse([16, 16, 48, 48], fill=(220, 28, 56))
+            _t_buf = io.BytesIO()
+            _t_im.save(_t_buf, format="PNG")
+            _t_clean_b = auto_clean_logo_image(_t_buf.getvalue(), sensitivity=36, remove_inner_bg=True, squircle_corners=True)
+            _t_res_im = Image.open(io.BytesIO(_t_clean_b)).convert("RGBA")
+            assert _t_res_im.getpixel((0, 0))[3] == 0, "Squircle background removal corner must be 100% transparent"
         assert _is_newer_version("v9.9.9", APP_VERSION) is True, "Semver newer check failed"
         assert _is_newer_version(APP_VERSION.split()[0], APP_VERSION) is False, "Semver equal check failed"
         assert _is_newer_version("5.0.0", APP_VERSION) is False, "Semver older check failed"
@@ -27957,10 +28704,10 @@ if __name__ == "__main__":
         assert _rank_discovered_models(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"], prefer_fast=True)[0] == "gemini-3.5-flash-lite"
         assert _is_paid_only_model_id("gemini-4-carbon") is True and _is_paid_only_model_id("gemini-4-hydrogen") is False
         _a_nm, _a_url, _, _ = _pick_best_release_asset([
-            {"name": "RinPDF_Pro_v5.4.3_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.4.3/RinPDF_Pro_v5.4.3_SetupPackage_Win64.zip", "size": 50000000},
-            {"name": "Setup_RinPDF_Pro_v5.4.3.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.4.3/Setup_RinPDF_Pro_v5.4.3.exe", "size": 45000000},
+            {"name": "RinPDF_Pro_v5.5.0_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.0/RinPDF_Pro_v5.5.0_SetupPackage_Win64.zip", "size": 50000000},
+            {"name": "Setup_RinPDF_Pro_v5.5.0.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.0/Setup_RinPDF_Pro_v5.5.0.exe", "size": 45000000},
         ])
-        assert _a_nm == "Setup_RinPDF_Pro_v5.4.3.exe" and _is_allowed_github_download_url(_a_url)
+        assert _a_nm == "Setup_RinPDF_Pro_v5.5.0.exe" and _is_allowed_github_download_url(_a_url)
         assert not _is_allowed_github_download_url("https://github.com/RinPT95/RinPDF-Pro/releases/download/../../other/evil.exe")
         assert "openUpdateModal" in HTML_TEMPLATE and "checkAppUpdateSilently" in HTML_TEMPLATE
         assert "runExclusiveAction" in HTML_TEMPLATE and "renameDocTab" in HTML_TEMPLATE
@@ -27999,9 +28746,9 @@ if __name__ == "__main__":
             q_j = tc.get("/api/queue/status").get_json()
             assert q_j and q_j.get("success") is True
             st_j = tc.get("/api/status").get_json()
-            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.4.3 Pro", f"API status version mismatch: {st_j}"
+            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.0 Pro", f"API status version mismatch: {st_j}"
             assert len(st_j.get("engines") or {}) >= 39, f"Expected >= 39 silent background engines, got {len(st_j.get('engines') or {})}"
-            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.4.3.exe\n", "Setup_RinPDF_Pro_v5.4.3.exe") == "a"*64
+            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.0.exe\n", "Setup_RinPDF_Pro_v5.5.0.exe") == "a"*64
             assert _map_pdf_font_name_to_ui("ABCDEE+TimesNewRomanPS-BoldItalicMT") == ("Times New Roman", True, True)
             assert _resolve_safe_output_dir("").exists()
             assert st_j.get("aistudio_keys_url") == "https://aistudio.google.com/app/api-keys"
@@ -28109,7 +28856,7 @@ if __name__ == "__main__":
             assert _oj_ok, f"Realtime OCR job did not finish: {_oj_last}"
             for _cid in (b1["doc_id"], b2["doc_id"], b3["doc_id"]):
                 tc.post(f"/api/doc/{_cid}/close")
-        _safe_print("RINPDF v5.4.3 SELFTEST PASSED (100% OK)!")
+        _safe_print("RINPDF v5.5.0 SELFTEST PASSED (100% OK)!")
         sys.exit(0)
 
     STARTUP_PDF_PATH = _resolve_cli_pdf_arg(sys.argv[1:])

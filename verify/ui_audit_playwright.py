@@ -961,7 +961,7 @@ def main() -> None:
                 step_metrics.append(_check_dom_health(page, s4.stem))
                 page.evaluate("setPaperMode('orig'); toggleCommentsPanel();")
 
-                # 7. About & Update History Modal (`RinPDF V5.4.3 Pro` brand title visible + full 16-version unclipped history)
+                # 7. About & Update History Modal (`RinPDF V5.5.0 Pro` brand title visible + full 17-version unclipped history + Liquid Glass optics)
                 page.evaluate("openAboutModal()")
                 page.wait_for_selector("#appModal.open", timeout=5000)
                 page.wait_for_timeout(250)
@@ -973,27 +973,42 @@ def main() -> None:
                       const cards = document.querySelectorAll('#appModal .cl-entry');
                       const txt = brand ? brand.innerText.replace(/\\s+/g, ' ').trim() : '';
                       const bodyTxt = document.getElementById('modalBody')?.innerText || '';
+                      const modalBox = document.querySelector('#appModal .modal-box');
+                      const floatBar = document.getElementById('floatingPdfBar');
+                      const menuDd = document.querySelector('#menuFile .menu-dropdown');
+                      const menuItem = document.querySelector('#menuFile .m-item');
+                      const modalBf = modalBox ? (getComputedStyle(modalBox).backdropFilter || getComputedStyle(modalBox).webkitBackdropFilter || '') : '';
+                      const floatBf = floatBar ? (getComputedStyle(floatBar).backdropFilter || getComputedStyle(floatBar).webkitBackdropFilter || '') : '';
+                      const menuR = menuDd ? parseFloat(getComputedStyle(menuDd).borderTopLeftRadius) : 0;
+                      const itemR = menuItem ? parseFloat(getComputedStyle(menuItem).borderTopLeftRadius) : 0;
+                      const menuPad = menuDd ? parseFloat(getComputedStyle(menuDd).paddingTop) : 0;
                       return {
                         brandVisible: !!brand && getComputedStyle(brand).display !== 'none' && brRect.width > 120 && brRect.height >= 18,
                         brandText: txt,
                         startsWithRinPDF: txt.startsWith('RinPDF'),
-                        hasV543: txt.includes('V5.4.3 Pro'),
+                        hasV550: txt.includes('V5.5.0 Pro'),
                         detailsOpen: !!det && det.open === true,
                         changelogCardCount: cards.length,
                         hasV390: bodyTxt.includes('v3.9.0 Pro'),
                         hasV100: bodyTxt.includes('v1.0.0 Pro'),
+                        modalHasOpticalBlur: modalBf.includes('blur') && modalBf.includes('saturate'),
+                        floatBarHasOpticalBlur: floatBf.includes('blur') && floatBf.includes('saturate'),
+                        concentricMenuGeometry: Math.abs(menuR - (itemR + menuPad)) <= 1.0,
                       };
                     }"""
                 )
                 assert (
                     about_proof["brandVisible"]
                     and about_proof["startsWithRinPDF"]
-                    and about_proof["hasV543"]
+                    and about_proof["hasV550"]
                     and about_proof["detailsOpen"]
-                    and about_proof["changelogCardCount"] == 16
+                    and about_proof["changelogCardCount"] == 17
                     and about_proof["hasV390"]
                     and about_proof["hasV100"]
-                ), f"About modal brand title or full 16-version changelog check failed: {about_proof}"
+                    and about_proof["modalHasOpticalBlur"]
+                    and about_proof["floatBarHasOpticalBlur"]
+                    and about_proof["concentricMenuGeometry"]
+                ), f"About modal brand title, 17-version changelog, or Liquid Glass optical check failed: {about_proof}"
                 s7 = SCREENSHOT_DIR / "07_about_concise_changelog_1440x900.png"
                 page.screenshot(path=str(s7))
                 screenshots_taken.append(s7.name)

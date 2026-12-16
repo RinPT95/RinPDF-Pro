@@ -3,7 +3,7 @@
 """
 RinPDF Pro — Automated Completed-Feature Regression Lock Suite (`verify_regression_locks.py`).
 
-Enforces 22 deterministic locks across all completed & verified features (v1.0.0 -> v5.4.3)
+Enforces 23 deterministic locks across all completed & verified features (v1.0.0 -> v5.5.0)
 so that no future edit, refactor, or packaging run can silently break or revert finalized work.
 
 Invoked automatically by:
@@ -110,7 +110,7 @@ def _contrast_ratio(fg_hex: str, bg_hex: str) -> float:
 
 
 # ==============================================================================
-# 22 AUTOMATED COMPLETED-FEATURE REGRESSION LOCKS
+# 23 AUTOMATED COMPLETED-FEATURE REGRESSION LOCKS
 # ==============================================================================
 
 def lock_01_version_parity() -> str:
@@ -175,7 +175,7 @@ def lock_02_brand_author_no_pure_black_no_secrets() -> str:
 
 def lock_03_full_16_version_changelog_unclipped() -> str:
     expected_versions = [
-        "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
+        "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
         "v5.3.0 Pro", "v5.2.3 Pro", "v5.2.2 Pro", "v5.2.1 Pro",
         "v5.2.0 Pro", "v5.1.0 Pro", "v5.0.0 Pro", "v4.0.0 Pro",
         "v3.9.0 Pro", "v3.0.0 Pro", "v2.0.0 Pro", "v1.0.0 Pro",
@@ -223,7 +223,7 @@ def lock_04_frozen_python311_vcpp_and_inno_uipi() -> str:
 def lock_05_direct_open_coldstart_and_tray_logo() -> str:
     src = _read_utf8(APP_PY)
     assert "started_at" in src and "18.0" in src, "Cold-start 18s grace period missing in _try_forward_to_running_instance"
-    assert 'TEMP_WORK_DIR / "rinpdf_logo_v543.ico"' in src and '"rinpdf_logo_v543.ico"' in src, "Active icon cache filename out of sync"
+    assert 'TEMP_WORK_DIR / "rinpdf_logo_v550.ico"' in src and '"rinpdf_logo_v550.ico"' in src, "Active icon cache filename out of sync"
 
     with tempfile.TemporaryDirectory() as td:
         pdf_p = (pathlib.Path(td).resolve()) / "Ho so Ban ve (2026).PDF"
@@ -450,13 +450,15 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         must_translate.extend(entry["items"])
     must_translate.extend([
         "4 trang", "6 trang", "8 trang", "10 trang", "12 trang",
-        "16 phiên bản",
-        "Các phiên bản cập nhật trước đó (15)",
+        "17 phiên bản",
+        "Các phiên bản cập nhật trước đó (16)",
         "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!",
         "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo",
         "Giao diện: Dark 2026 (Đổi)",
         "Xóa sạch toàn bộ siêu dữ liệu ẩn khỏi tệp PDF này?",
-        "Phím tắt công cụ & điều hướng RinPDF Pro v5.4.3",
+        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.0",
+        "Bo góc mượt Squircle",
+        "Bản vẽ",
     ])
 
     payload_json = json.dumps({
@@ -545,10 +547,72 @@ def lock_22_html_unique_dom_ids_and_js_syntax() -> str:
     return f"{len(seen)} unique DOM IDs & {len(scripts)} valid JS script blocks"
 
 
+def lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo() -> str:
+    html = app_mod.HTML_TEMPLATE
+    required_tokens = (
+        "--lg-canvas-mesh:",
+        "--lg-blur-primary:",
+        "--lg-blur-elevated:",
+        "--lg-rim-tl:",
+        "--lg-rim-br:",
+        "--lg-refract-inset:",
+        "--lg-pill-bg:",
+        "--lg-spring:",
+        "cubic-bezier(0.22, 1, 0.36, 1)",
+        "scale(0.96)",
+        "opacity: 0.38",
+    )
+    for tok in required_tokens:
+        assert tok in html, f"Missing Liquid Glass optical token/rule: {tok}"
+
+    # Verify 100% of <use href="#ri-..."> and <use href="#ic3d-..."> resolve to defined <symbol id="...">
+    defined_symbols = set(re.findall(r'<symbol\s+[^>]*id="((?:ri|ic3d)-[A-Za-z0-9_-]+)"', html))
+    used_symbols = set(re.findall(r'<use\s+href="#((?:ri|ic3d)-[A-Za-z0-9_-]+)"', html))
+    missing_syms = sorted(used_symbols - defined_symbols)
+    assert not missing_syms, f"Unresolved SVG <use> icon references: {missing_syms}"
+    assert len(defined_symbols) >= 60, f"Expected >= 60 unified SVG symbols, found {len(defined_symbols)}"
+
+    # Verify #menuFile uses SVG iconography (no legacy raw emoji .m-ico spans) and JS context menus use SVG helper
+    m_file = re.search(r'<div class="menu-wrap" id="menuFile">\s*<button[^>]*>.*?</button>\s*<div class="menu-dropdown">(.*?)</div>\s*</div>', html, re.S)
+    assert m_file and '<use href="#ri-' in m_file.group(1), "#menuFile must use optical SVG icons"
+    assert not re.search(r'<span class="m-ico">\s*[^<\s]', m_file.group(1)), "#menuFile .m-ico must not contain raw emoji glyphs"
+    assert "_buildCtxMenuItemHtml" in html and "_initFastScrollGpuGuard" in html
+
+    # Verify Squircle RGBA Logo has pure transparent corners & zero white halo fringe pixels
+    from PIL import Image
+    import numpy as np
+    logo_path = ROOT_DIR / "assets" / "rinpdf_logo.png"
+    im = Image.open(logo_path).convert("RGBA")
+    assert im.size == (512, 512), f"Expected 512x512 RGBA logo, got {im.size}"
+    arr = np.array(im)
+    for cx, cy in ((0, 0), (0, 511), (511, 0), (511, 511), (12, 12), (500, 500)):
+        assert int(arr[cy, cx, 3]) == 0, f"Squircle corner ({cx},{cy}) must be transparent, got alpha={arr[cy, cx, 3]}"
+    ys, xs = np.where((arr[:, :, 3] >= 8) & (arr[:, :, 3] <= 128))
+    halo_cnt = 0
+    for y, x in zip(ys, xs):
+        iy = int(round(y + np.sign(255.5 - y) * 4))
+        ix = int(round(x + np.sign(255.5 - x) * 4))
+        if int(arr[y, x, :3].min()) > 200 and int(arr[iy, ix, :3].max()) < 140:
+            halo_cnt += 1
+    assert halo_cnt == 0, f"Detected {halo_cnt} white paper-halo fringe pixels on rinpdf_logo.png"
+
+    # Verify upgraded auto_clean_logo_image edge decontamination & squircle option
+    sample = Image.new("RGBA", (96, 96), (252, 252, 250, 255))
+    s_arr = np.array(sample)
+    s_arr[24:72, 24:72] = [18, 92, 210, 255]
+    buf = io.BytesIO()
+    Image.fromarray(s_arr, "RGBA").save(buf, format="PNG")
+    cleaned_bytes = app_mod.auto_clean_logo_image(buf.getvalue(), sensitivity=34, squircle_corners=True)
+    cleaned_im = Image.open(io.BytesIO(cleaned_bytes)).convert("RGBA")
+    c_arr = np.array(cleaned_im)
+    assert int(c_arr[0, 0, 3]) == 0 and int(c_arr[:, :, 3].max()) == 255
+    return f"{len(defined_symbols)} optical SVG icons + 512px squircle RGBA logo + halo-free decontamination"
+
+
 LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-01 Version Parity (11 Release Targets)", lock_01_version_parity),
     ("LOCK-02 Brand, Author, Zero #000000 & Zero Secrets", lock_02_brand_author_no_pure_black_no_secrets),
-    ("LOCK-03 Complete 16-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
+    ("LOCK-03 Complete 17-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
     ("LOCK-04 Frozen python311.dll + 5 VC++ DLLs + Inno UIPI", lock_04_frozen_python311_vcpp_and_inno_uipi),
     ("LOCK-05 Direct PDF Open, 18s Cold-Start & RGBA Logo", lock_05_direct_open_coldstart_and_tray_logo),
     ("LOCK-06 Safe Update Cleanup (%LOCALAPPDATA% Protected)", lock_06_safe_update_cleanup_preserves_local_install),
@@ -565,9 +629,10 @@ LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-17 Auto KB->MB & Space-Clean Filenames (No '_')", lock_17_kb_to_mb_and_space_clean_filenames),
     ("LOCK-18 Smart Compression Target Bands & TOC Preservation", lock_18_smart_compression_bands_and_toc_preservation),
     ("LOCK-19 Localhost DNS-Rebinding, CSRF, Thumbprint & Zip-Slip Guard", lock_19_localhost_csrf_thumbprint_and_zip_slip_security),
-    ("LOCK-20 Complete Bilingual VI<->EN & 16-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
+    ("LOCK-20 Complete Bilingual VI<->EN & 17-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
     ("LOCK-21 Windows .bat & PowerShell 5.1 Compatibility", lock_21_windows_bat_ps1_safety),
     ("LOCK-22 Unique DOM IDs & Embedded JS AST Syntax", lock_22_html_unique_dom_ids_and_js_syntax),
+    ("LOCK-23 Liquid Glass Optical Tokens, SVG Icons & Squircle Logo", lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo),
 ]
 
 

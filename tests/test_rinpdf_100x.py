@@ -512,14 +512,18 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertFalse(dummy_old.exists())
         self.assertGreaterEqual(r_cln.get("removed_count", 0), 1)
 
-        # 4. v5.4.3 UI, 16-Version Changelog & Repo invariants
-        self.assertEqual(app_mod.APP_VERSION, "5.4.3 Pro")
+        # 4. v5.5.0 Liquid Glass UI, 17-Version Changelog & Repo invariants
+        self.assertEqual(app_mod.APP_VERSION, "5.5.0 Pro")
         self.assertEqual(app_mod.GITHUB_REPO, "RinPDF-Pro")
-        self.assertEqual(len(app_mod.APP_CHANGELOG), 16)
-        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.4.3 Pro")
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 17)
+        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.0 Pro")
         self.assertEqual(app_mod.APP_CHANGELOG[-1]["version"], "v1.0.0 Pro")
         self.assertIn("v3.9.0 Pro", [c["version"] for c in app_mod.APP_CHANGELOG])
         html = app_mod.HTML_TEMPLATE
+        self.assertIn("--lg-blur-primary:", html)
+        self.assertIn("--lg-blur-elevated:", html)
+        self.assertIn("--lg-refract-inset:", html)
+        self.assertIn("--lg-spring:", html)
         self.assertNotIn("PDF Engine · CPU/OCR", html)
         self.assertNotIn("PDF Engine · 2026", html)
         self.assertIn('id="sefEngineMode">RinPDF<', html)
@@ -574,7 +578,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn("WindowsApps", ps_helper)
         for bat_name in ("CHAY_THU_RINPDF_1CLICK.bat", "BUILD_SETUP_1CLICK.bat", "BUILD_PORTABLE_EXE.bat"):
             bat_txt = (repo_root / bat_name).read_text(encoding="utf-8-sig")
-            self.assertIn("v5.4.3", bat_txt, msg=bat_name)
+            self.assertIn("v5.5.0", bat_txt, msg=bat_name)
             self.assertIn(r"tools\ensure_python.ps1", bat_txt, msg=bat_name)
             self.assertNotIn("where python", bat_txt, msg=bat_name)
 

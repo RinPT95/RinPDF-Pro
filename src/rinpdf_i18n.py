@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""RinPDF Pro v5.4.3 — Full Vietnamese -> English UI Translation Dictionary.
+"""RinPDF Pro v5.5.0 — Full Vietnamese -> English UI Translation Dictionary.
 
 Vietnamese (vi) is the built-in default across HTML_TEMPLATE and backend messages.
 When the user switches the system language toggle to English (en), the frontend
@@ -2099,7 +2099,23 @@ EN_UI = {
  "ℹ️ Hãy chọn 1 máy in Windows thực tế để mở Cài đặt máy in gốc": "ℹ️ Select a real Windows printer to open its native printer settings",
  "ℹ️ Không còn thao tác nào để hoàn tác": "ℹ️ Nothing left to undo",
  "ℹ️ Không còn thao tác nào để làm lại": "ℹ️ Nothing left to redo",
- "ℹ️ Đã mở 6 tab đầu tiên. Chọn đích Word/Excel/Nén/OCR trên Smart Dropzone để xử lý hàng loạt không giới hạn": "ℹ️ Opened the first 6 tabs. Choose a Word/Excel/Compress/OCR target on Smart Dropzone for unlimited batch processing"
+ "ℹ️ Đã mở 6 tab đầu tiên. Chọn đích Word/Excel/Nén/OCR trên Smart Dropzone để xử lý hàng loạt không giới hạn": "ℹ️ Opened the first 6 tabs. Choose a Word/Excel/Compress/OCR target on Smart Dropzone for unlimited batch processing",
+ "Bản 5.4.3": "v5.4.3 Build",
+ "Bo góc mượt Squircle": "Smooth Squircle Corners",
+ "Nâng cấp toàn diện giao diện chuẩn Liquid Glass UI: kính trong mờ khúc xạ đa tầng, viền ánh sáng Specular 1px, bo góc đồng tâm Squircle và chuyển động đàn hồi mượt 120fps": "Comprehensive Liquid Glass UI upgrade: multi-layered optical refractive glass, 1px specular rims, concentric squircle geometry, and fluid 120fps spring physics",
+ "Thiết kế mới Logo RinPDF 3D Crystal RP bo góc Squircle xóa nền RGBA trong suốt tuyệt đối trên toàn bộ biểu tượng cửa sổ, khay hệ thống và bộ cài Windows": "Brand-new RinPDF 3D Crystal RP squircle logo with 100% halo-free RGBA transparency across window icons, system tray, and Windows installer",
+ "Chuẩn hóa 100% hệ thống icon Vector SVG quang học đồng nhất, nâng cấp thuật toán tách phông khử viền trắng ảnh chữ ký / con dấu và tối ưu GPU phản hồi tức thì": "100% unified optical Vector SVG iconography, upgraded signature/stamp background removal with edge color decontamination, and instant GPU responsiveness",
+ "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.0": "RinPDF Pro v5.5.0 Tool & Navigation Shortcuts",
+ "RinPDF Pro v5.5.0 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt": "RinPDF Pro v5.5.0 — Liquid Glass UI, 120fps CAD Blueprint Viewer, Editing, USB Token/VGCA Digital Signing & Vietnamese AI Vision PDF Conversion",
+ "1. Logo bản quyền riêng (Tự động xóa phông nền nhẹ & bế tỉa đều đẹp)": "1. Custom copyright logo (Auto background removal & clean smart crop)",
+ "Cài đặt & Thư mục lưu...": "Settings & Save Folder...",
+ "Xoay phải 90°": "Rotate Right 90°",
+ "Xoay trái 90°": "Rotate Left 90°",
+ "Xoay phải trang này 90°": "Rotate This Page Right 90°",
+ "Xoay trái trang này 90°": "Rotate This Page Left 90°",
+ "Notebook AI": "AI Notebook",
+ "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!": "📐 CAD Blueprint Mode ON: Scroll wheel to Zoom at cursor · Middle-mouse drag to Pan blueprint!",
+ "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo": "📄 CAD Blueprint Mode OFF: Scroll wheel to scroll pages · Ctrl + Wheel to Zoom · Middle-mouse drag to Pan"
 }
 
 EN_PATTERNS = [
