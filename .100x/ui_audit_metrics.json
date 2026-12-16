@@ -1,5 +1,5 @@
 {
-  "version": "5.5.0 Pro",
+  "version": "5.5.1 Pro",
   "console_errors": [],
   "page_errors": [],
   "http_5xx": [],
@@ -106,12 +106,12 @@
   "context_menu_edge_proof": {
     "vw": 1440,
     "vh": 900,
-    "menuLeft": 1178,
-    "menuTop": 499,
+    "menuLeft": 1151,
+    "menuTop": 388,
     "menuRight": 1426,
-    "menuBottom": 884,
-    "subLeft": 957,
-    "subRight": 1181,
+    "menuBottom": 885,
+    "subLeft": 930,
+    "subRight": 1154,
     "zeroOverflow": true
   },
   "screenshots": [
@@ -230,7 +230,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03a_v540_continuous_full_a4_right_thumbs_1440x900"
@@ -249,7 +249,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03b_v540_two_page_compact_right_thumbs_1440x900"
@@ -268,7 +268,7 @@
         "scrollWidth": 51,
         "clientWidth": 51,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03c_v540_four_page_compact_right_thumbs_1440x900"
@@ -287,7 +287,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03e_v540_compact_topleft_flyout_1440x900"
@@ -306,7 +306,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03e2_v540_pinned_toolbar_shifted_pdf_1440x900"
@@ -325,7 +325,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03f_v540_presentation_mode_1440x900"
@@ -344,7 +344,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1017
+        "themeBtnRight": 978
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03g_v540_english_ribbon_ui_1440x900"
@@ -363,7 +363,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03d_v540_ocr_near_compare_and_right_ai_strip_1440x900"
@@ -382,7 +382,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "03_viewer_split_dark_floating_bar_1440x900"
@@ -401,7 +401,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "04_viewer_paper_warm_comments_1440x900"
@@ -420,7 +420,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "07_about_concise_changelog_1440x900"
@@ -439,7 +439,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "08_settings_32_engines_dark_1440x900"
@@ -458,7 +458,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "09_organize_pages_grid_1440x900"
@@ -477,7 +477,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 1018
+        "themeBtnRight": 979
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "10_print_booklet_export_1440x900"
@@ -496,7 +496,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 944
+        "themeBtnRight": 905
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "11_laptop_1366x768"
@@ -515,7 +515,7 @@
         "scrollWidth": 0,
         "clientWidth": 0,
         "logoWidth": 25,
-        "themeBtnRight": 762
+        "themeBtnRight": 755
       },
       "bodyBg": "rgb(11, 14, 20)",
       "step": "12_tablet_1024x768"

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title Bo Cai Tu Dong Driver USB Token VGCA ^& VNPT-CA (RinPDF Pro v5.5.0)
+title Bo Cai Tu Dong Driver USB Token VGCA ^& VNPT-CA (RinPDF Pro v5.5.1)
 
 :: 1. TU DONG NANG QUYEN ADMINISTRATOR (AN TOAN VOI DUONG DAN CHUA DAU NHAY DON / KY TU DAC BIET)
 set "RIN_SELF_BAT=%~f0"
@@ -23,7 +23,7 @@ if "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set "
 cls
 echo ============================================================================
 echo   BO CAI TU DONG DRIVER USB TOKEN, VGCA SIGN SERVICE ^& VNPT-CA PLUGIN
-echo   Tich hop san trong RinPDF Pro v5.5.0 - He dieu hanh Windows %ARCH%
+echo   Tich hop san trong RinPDF Pro v5.5.1 - He dieu hanh Windows %ARCH%
 echo ============================================================================
 echo.
 
@@ -37,7 +37,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$devs = Get-PnpDevice | Where-Object { $_.Class -match 'SmartCard' -or $_.FriendlyName -match 'Token|eToken|Bit4|SafeNet|VNPT|Viettel|Bkav|VGCA|Smart Card' };" ^
   "if ($devs) { foreach ($d in $devs) { Write-Host ('     [Phat hien] ' + $d.FriendlyName + ' (' + $d.Status + ')') -ForegroundColor Green } }" ^
   "else { Write-Host '     (Chua thay USB Token cam vao - van tiep tuc tai & cai du bo Driver VGCA + VNPT-CA)' -ForegroundColor Yellow };" ^
-  "$headers = @{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) RinPDF/5.5.0' };" ^
+  "$headers = @{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) RinPDF/5.5.1' };" ^
   "function Try-ScrapeAndDownload($pageUrl, $pattern, $outPrefix) {" ^
   "  try {" ^
   "    $r = Invoke-WebRequest -Uri $pageUrl -Headers $headers -UseBasicParsing -TimeoutSec 22;" ^
@@ -130,7 +130,7 @@ if exist "C:\Program Files\VGCA Sign Service\VGCASignService.exe" start "" "C:\P
 
 echo.
 echo ============================================================================
-echo   HOAN TAT! Hay cam USB Token vao may va quay lai RinPDF Pro v5.5.0,
+echo   HOAN TAT! Hay cam USB Token vao may va quay lai RinPDF Pro v5.5.1,
 echo   phan mem se tu dong nhan dien dung Chung thu so de ky so ngay!
 echo ============================================================================
 echo.

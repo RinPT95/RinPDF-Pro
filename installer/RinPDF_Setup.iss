@@ -5,7 +5,7 @@
 ; =============================================================================
 #define MyAppName "RinPDF Pro"
 #ifndef MyAppVersion
-  #define MyAppVersion "5.5.0"
+  #define MyAppVersion "5.5.1"
 #endif
 #define MyAppPublisher "Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 #define MyAppURL "https://github.com/RinPT95/RinPDF-Pro"

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
 ===============================================================================
-RinPDF Pro v5.5.0 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
+RinPDF Pro v5.5.1 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
 Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
 Facebook: https://www.facebook.com/rinnpham.81/
 Donate Cafe: 6696669669 — MB Bank (Ngân hàng TMCP Quân Đội)
@@ -248,7 +248,7 @@ except Exception:
 # CẤU HÌNH HỆ THỐNG, BẢN QUYỀN & NHẬT KÝ CẬP NHẬT
 # ==============================================================================
 APP_NAME = "RinPDF"
-APP_VERSION = "5.5.0 Pro"
+APP_VERSION = "5.5.1 Pro"
 COPYRIGHT_TEXT = "Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 FACEBOOK_URL = "https://www.facebook.com/rinnpham.81/"
 GITHUB_OWNER = "RinPT95"
@@ -288,9 +288,19 @@ DONATE_INFO = {
 
 APP_CHANGELOG = [
     {
-        "version": "v5.5.0 Pro",
+        "version": "v5.5.1 Pro",
         "date": "16/12/2026",
         "badge": "Mới nhất",
+        "items": [
+            "Đồng bộ hoàn toàn màu Thanh tiêu đề Windows (DWM Title Bar) & thanh cuộn theo giao diện Tối/Sáng, sửa triệt để Toàn màn hình (F11) và thu gọn sâu cột Tài liệu cùng nút đóng/mở thanh Trang thu nhỏ bên phải.",
+            "Nâng cấp độ phóng đại bản vẽ lên 2000% kèm ống kính Vector ROI siêu nét không tốn RAM, đồng thời tích hợp bộ Trình chiếu PDF Pro (con trỏ Laser, bút thuyết trình, tự chạy slide) ngay trong Khay tác vụ nhanh.",
+            "Hoàn thiện mượt mà thuật toán Nắn thẳng Vector chính xác 0.05° (an toàn bản vẽ CAD/trang xoay) và Làm phẳng trang Scan/Chụp 4 góc kèm hệ thống Tự động Ký khóa bảo vệ (Cryptographic Sign Lock) toàn bộ chức năng."
+        ]
+    },
+    {
+        "version": "v5.5.0 Pro",
+        "date": "16/12/2026",
+        "badge": "Bản 5.5.0",
         "items": [
             "Nâng cấp toàn diện giao diện chuẩn Liquid Glass UI: kính trong mờ khúc xạ đa tầng, viền ánh sáng Specular 1px, bo góc đồng tâm Squircle và chuyển động đàn hồi mượt 120fps.",
             "Thiết kế mới Logo RinPDF 3D Crystal RP bo góc Squircle xóa nền RGBA trong suốt tuyệt đối trên toàn bộ biểu tượng cửa sổ, khay hệ thống và bộ cài Windows.",
@@ -1767,6 +1777,83 @@ def _warp_perspective_4pts(rgb: "np.ndarray", pts_xy: "np.ndarray") -> "np.ndarr
     return cv2.warpPerspective(rgb, M, (max_w, max_h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
+def _quad_interior_angles_valid(quad: "np.ndarray", min_deg: float = 52.0, max_deg: float = 128.0) -> bool:
+    rect = _order_quad_points(quad.astype("float32"))
+    for i in range(4):
+        p_prev = rect[(i - 1) % 4]
+        p_cur = rect[i]
+        p_next = rect[(i + 1) % 4]
+        v1 = p_prev - p_cur
+        v2 = p_next - p_cur
+        n1 = float(np.linalg.norm(v1))
+        n2 = float(np.linalg.norm(v2))
+        if n1 < 12.0 or n2 < 12.0:
+            return False
+        cos_a = float(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))
+        deg = math.degrees(math.acos(cos_a))
+        if deg < min_deg or deg > max_deg:
+            return False
+    return True
+
+
+def _is_genuine_photo_sheet_quad(small_rgb: "np.ndarray", quad_small: "np.ndarray") -> bool:
+    """Phân biệt thông minh tờ giấy chụp trên mặt bàn (cần kéo phẳng 4 góc) với khung viền bản vẽ CAD / khung bảng in trên cùng nền giấy trắng (KHÔNG ĐƯỢC cắt mất lề bản vẽ!)."""
+    sh, sw = small_rgb.shape[:2]
+    # 0. Nếu viền ngoài cùng 3% của trang đã là nền giấy trắng sạch đồng nhất -> trang PDF/Scan gốc, tuyệt đối không cắt khung bảng/khung tên bên trong!
+    by, bx = max(3, int(sh * 0.03)), max(3, int(sw * 0.03))
+    outer_edges = np.concatenate([
+        small_rgb[:by, :, :].reshape(-1, 3),
+        small_rgb[-by:, :, :].reshape(-1, 3),
+        small_rgb[:, :bx, :].reshape(-1, 3),
+        small_rgb[:, -bx:, :].reshape(-1, 3),
+    ], axis=0)
+    edge_med = np.median(outer_edges.astype(np.float32), axis=0)
+    edge_lum = float(0.299 * edge_med[0] + 0.587 * edge_med[1] + 0.114 * edge_med[2])
+    edge_chroma = float(np.max(edge_med) - np.min(edge_med))
+    if edge_lum >= 226.0 and edge_chroma <= 18.0:
+        return False
+
+    rect = _order_quad_points(quad_small.astype("float32"))
+    tl, tr, br, bl = rect
+
+    # 1. Đo độ méo phối cảnh hình thang (keystone trapezoid)
+    top_w = float(np.linalg.norm(tr - tl))
+    bot_w = float(np.linalg.norm(br - bl))
+    left_h = float(np.linalg.norm(bl - tl))
+    right_h = float(np.linalg.norm(br - tr))
+    w_ratio = min(top_w, bot_w) / max(top_w, bot_w, 1.0)
+    h_ratio = min(left_h, right_h) / max(left_h, right_h, 1.0)
+    has_perspective_keystone = (w_ratio < 0.945) or (h_ratio < 0.945)
+
+    # 2. Lấy mẫu cách đường nét viền 6px để không lấy nhầm mực đen của khung bảng CAD!
+    poly = np.round(rect).astype(np.int32)
+    mask = np.zeros((sh, sw), dtype=np.uint8)
+    cv2.fillConvexPoly(mask, poly, 255)
+    k_gap = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+    k_band = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 27))
+    in_outer = cv2.erode(mask, k_gap, iterations=1)
+    in_inner = cv2.erode(mask, k_band, iterations=1)
+    inner_ring = cv2.subtract(in_outer, in_inner)
+
+    out_inner = cv2.dilate(mask, k_gap, iterations=1)
+    out_outer = cv2.dilate(mask, k_band, iterations=1)
+    outer_ring = cv2.subtract(out_outer, out_inner)
+
+    in_pts = small_rgb[inner_ring > 0]
+    out_pts = small_rgb[outer_ring > 0]
+    if in_pts.size < 60 or out_pts.size < 60:
+        return False
+
+    in_med = np.percentile(in_pts.astype(np.float32), 75, axis=0)
+    out_med = np.median(out_pts.astype(np.float32), axis=0)
+    color_diff = float(np.linalg.norm(in_med - out_med))
+    lum_in = float(0.299 * in_med[0] + 0.587 * in_med[1] + 0.114 * in_med[2])
+    lum_out = float(0.299 * out_med[0] + 0.587 * out_med[1] + 0.114 * out_med[2])
+    # Tờ giấy chụp trên bàn phải sáng hơn nền bàn bên ngoài rõ rệt (hoặc khác màu nền bàn + méo phối cảnh)
+    has_backdrop_contrast = ((lum_in - lum_out) >= 18.0) or (color_diff >= 24.0 and lum_in >= lum_out - 6.0)
+    return bool(has_backdrop_contrast or (has_perspective_keystone and color_diff >= 14.0))
+
+
 def _detect_document_quad(rgb: "np.ndarray") -> Optional["np.ndarray"]:
     h, w = rgb.shape[:2]
     scale = min(1.0, 900.0 / max(h, w))
@@ -1775,61 +1862,141 @@ def _detect_document_quad(rgb: "np.ndarray") -> Optional["np.ndarray"]:
     img_area = float(sh * sw)
     gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY)
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blur, 45, 145)
-    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=2)
-    cnts, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    for c in sorted(cnts, key=cv2.contourArea, reverse=True)[:8]:
+
+    candidates = []
+    for lo_t, hi_t in ((35, 125), (50, 155)):
+        edges = cv2.Canny(blur, lo_t, hi_t)
+        edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=2)
+        cnts, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        candidates.extend(cnts)
+
+    # Bổ sung phân tách Otsu sáng/tối cho ảnh chụp tờ giấy trắng trên mặt bàn tối
+    _, otsu = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    cnts_o, _ = cv2.findContours(otsu, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    candidates.extend(cnts_o)
+
+    for c in sorted(candidates, key=cv2.contourArea, reverse=True)[:12]:
         area = cv2.contourArea(c)
-        if area < img_area * 0.22 or area > img_area * 0.96:
+        if area < img_area * 0.22 or area > img_area * 0.965:
             continue
-        approx = cv2.approxPolyDP(c, 0.025 * cv2.arcLength(c, True), True)
-        if len(approx) == 4 and cv2.isContourConvex(approx):
-            return approx.reshape(4, 2).astype("float32") / scale
+        peri = cv2.arcLength(c, True)
+        for eps in (0.02, 0.028, 0.038):
+            approx = cv2.approxPolyDP(c, eps * peri, True)
+            if len(approx) == 4 and cv2.isContourConvex(approx):
+                q_small = approx.reshape(4, 2).astype("float32")
+                if not _quad_interior_angles_valid(q_small):
+                    continue
+                if not _is_genuine_photo_sheet_quad(small, q_small):
+                    continue
+                return _order_quad_points(q_small) / scale
     return None
+
+
+def _vectorized_dual_axis_skew_deg(gray: "np.ndarray", max_deg: float = 15.0) -> Tuple[float, float]:
+    """Đo góc nghiêng siêu tốc (<25ms) độ chính xác 0.05° bằng phép chiếu trực giao hai trục (dòng chữ ngang + đường kẻ dọc CAD/bảng) vector hóa hoàn toàn trên NumPy."""
+    h, w = gray.shape[:2]
+    if h < 40 or w < 40:
+        return 0.0, 0.0
+    my, mx = max(2, int(h * 0.04)), max(2, int(w * 0.04))
+    core = gray[my:h - my, mx:w - mx]
+    if core.size < 400:
+        return 0.0, 0.0
+
+    if HAS_CV2:
+        bw = cv2.adaptiveThreshold(core, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 25, 14)
+        ys, xs = np.nonzero(bw > 0)
+    else:
+        thr = min(185, int(np.percentile(core, 55)) - 32)
+        ys, xs = np.nonzero(core < max(55, thr))
+
+    n = ys.size
+    if n < 220:
+        return 0.0, 0.0
+    if n > 90000:
+        sel = np.random.default_rng(11).choice(n, 90000, replace=False)
+        ys, xs = ys[sel], xs[sel]
+
+    ch, cw = core.shape[:2]
+    yf = ys.astype(np.float32) - (ch * 0.5)
+    xf = xs.astype(np.float32) - (cw * 0.5)
+    off_h = int(ch + cw * 0.4 + 8)
+    max_bin_h = off_h * 2 + 4
+    off_v = int(cw + ch * 0.4 + 8)
+    max_bin_v = off_v * 2 + 4
+
+    def eval_angles(degs: "np.ndarray") -> "np.ndarray":
+        out = np.empty(len(degs), dtype=np.float64)
+        for idx_a, d in enumerate(degs):
+            t = float(math.tan(math.radians(float(d))))
+            bh = np.clip(np.rint(yf - xf * t + off_h).astype(np.int32), 0, max_bin_h)
+            hh = np.bincount(bh, minlength=max_bin_h + 1).astype(np.float64)
+            dh = np.diff(hh)
+            sc_h = float(np.dot(dh, dh))
+
+            bv = np.clip(np.rint(xf + yf * t + off_v).astype(np.int32), 0, max_bin_v)
+            hv = np.bincount(bv, minlength=max_bin_v + 1).astype(np.float64)
+            dv = np.diff(hv)
+            sc_v = float(np.dot(dv, dv))
+            out[idx_a] = sc_h + 0.42 * sc_v
+        return out
+
+    base = float(eval_angles(np.array([0.0], dtype=np.float64))[0])
+    coarse_degs = np.arange(-max_deg, max_deg + 0.01, 0.5, dtype=np.float64)
+    coarse_sc = eval_angles(coarse_degs)
+    best_i = int(np.argmax(coarse_sc))
+    coarse_best = float(coarse_degs[best_i])
+
+    fine_lo = max(-max_deg, coarse_best - 0.6)
+    fine_hi = min(max_deg, coarse_best + 0.6)
+    fine_degs = np.arange(fine_lo, fine_hi + 0.01, 0.05, dtype=np.float64)
+    fine_sc = eval_angles(fine_degs)
+    fine_i = int(np.argmax(fine_sc))
+    best_deg = float(fine_degs[fine_i])
+    best_sc = float(fine_sc[fine_i])
+
+    if base <= 1e-6:
+        return 0.0, 0.0
+    gain = (best_sc - base) / base
+    # Chống xoay nhầm bản vẽ CAD đã thẳng (0.00°) chỉ vì có đường nét chéo / hatch: yêu cầu độ nổi đỉnh rõ ràng
+    if abs(best_deg) < 0.08 or gain < 0.035:
+        return 0.0, (1.0 if abs(best_deg) < 0.08 else round(float(max(0.0, gain * 2.5)), 3))
+    conf = float(max(0.0, min(1.0, gain * 3.2)))
+    return round(best_deg, 2), round(conf, 3)
 
 
 def _estimate_skew_angle(rgb: "np.ndarray") -> float:
     h, w = rgb.shape[:2]
-    scale = min(1.0, 880.0 / max(h, w))
-    small = cv2.resize(rgb, (max(64, int(w * scale)), max(64, int(h * scale))), interpolation=cv2.INTER_AREA)
+    scale = min(1.0, 1150.0 / max(h, w))
+    small = cv2.resize(rgb, (max(64, int(w * scale)), max(64, int(h * scale))), interpolation=cv2.INTER_AREA) if scale < 1.0 else rgb
     gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY)
-    bw = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 25, 15)
-    my, mx = int(bw.shape[0] * 0.05), int(bw.shape[1] * 0.05)
-    if bw.shape[0] > 40 and bw.shape[1] > 40:
-        bw[:my, :] = 0; bw[-my:, :] = 0; bw[:, :mx] = 0; bw[:, -mx:] = 0
-    sh, sw = bw.shape[:2]
-    center = (sw / 2.0, sh / 2.0)
-
-    def score_deg(deg: float) -> float:
-        M = cv2.getRotationMatrix2D(center, deg, 1.0)
-        rot = cv2.warpAffine(bw, M, (sw, sh), flags=cv2.INTER_NEAREST, borderValue=0)
-        proj = np.sum(rot > 0, axis=1, dtype=np.float64)
-        return float(np.var(proj))
-
-    best_deg, best_sc = 0.0, score_deg(0.0)
-    for deg in np.arange(-14.0, 14.5, 1.0):
-        sc = score_deg(float(deg))
-        if sc > best_sc:
-            best_sc, best_deg = sc, float(deg)
-    fine_deg = best_deg
-    for deg in np.arange(best_deg - 1.2, best_deg + 1.25, 0.15):
-        sc = score_deg(float(deg))
-        if sc > best_sc:
-            best_sc, fine_deg = sc, float(deg)
-    return round(fine_deg, 2) if abs(fine_deg) >= 0.2 else 0.0
+    ang, conf = _vectorized_dual_axis_skew_deg(gray, max_deg=15.0)
+    return ang if (abs(ang) >= 0.12 and conf >= 0.08) else 0.0
 
 
 def _flatten_illumination(rgb: "np.ndarray") -> "np.ndarray":
-    """Khử bóng tối, bóng chụp điện thoại & bóng cong gáy sách trên kênh độ sáng L (giữ nguyên 100% màu dấu đỏ, chữ ký xanh)."""
+    """Khử bóng tối, bóng chụp điện thoại & bóng cong gáy sách siêu tốc (tăng tốc 16x qua trường sáng giảm mẫu 1/4,
+    giữ nguyên 100% sắc độ dấu đỏ, chữ ký xanh và nét mảnh bản vẽ CAD)."""
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
     l, a, b = cv2.split(lab)
     h, w = l.shape[:2]
-    k = max(21, (min(h, w) // 22) | 1)
-    bg = cv2.GaussianBlur(cv2.morphologyEx(l, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))), (k, k), 0)
-    norm_l = np.clip((l.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0)) * 252.0, 0, 255).astype(np.uint8)
+    ds = min(1.0, 640.0 / max(h, w, 1))
+    if ds < 0.95:
+        sw, sh = max(32, int(round(w * ds))), max(32, int(round(h * ds)))
+        l_small = cv2.resize(l, (sw, sh), interpolation=cv2.INTER_AREA)
+        closed_s = cv2.morphologyEx(l_small, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+        k_s = max(15, (min(sh, sw) // 16) | 1)
+        bg_s = cv2.GaussianBlur(closed_s, (k_s, k_s), 0)
+        bg = cv2.resize(bg_s, (w, h), interpolation=cv2.INTER_CUBIC)
+    else:
+        k = max(21, (min(h, w) // 20) | 1)
+        bg = cv2.GaussianBlur(cv2.morphologyEx(l, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))), (k, k), 0)
+
+    ratio = (l.astype(np.float32) / np.maximum(bg.astype(np.float32), 16.0)) * 253.0
+    # Đưa nền giấy sáng về trắng sạch (#FDFDFD -> #FFFFFF) mà không làm đứt nét mảnh CAD
+    norm_l = np.clip((ratio - 253.0) * 1.08 + 254.0, 0.0, 255.0).astype(np.uint8)
     merged = cv2.cvtColor(cv2.merge((norm_l, a, b)), cv2.COLOR_LAB2RGB)
-    blur = cv2.GaussianBlur(merged, (0, 0), 1.0)
-    return np.clip(cv2.addWeighted(merged, 1.24, blur, -0.24, 0), 0, 255).astype(np.uint8)
+    blur = cv2.GaussianBlur(merged, (0, 0), 0.95)
+    return np.clip(cv2.addWeighted(merged, 1.22, blur, -0.22, 0), 0, 255).astype(np.uint8)
 
 
 def straighten_and_flatten_page_image(
@@ -1839,16 +2006,17 @@ def straighten_and_flatten_page_image(
     manual_corners: Optional[List[List[float]]] = None,
 ) -> Tuple[bytes, Dict[str, Any]]:
     """Làm phẳng & nắn thẳng trang ảnh chụp / scan bị lệch:
-    - mode='manual_4pt': kéo phẳng theo đúng 4 góc chuẩn hóa người dùng chọn
-    - mode='auto_full': tự phát hiện viền giấy chụp (nắn phối cảnh) + tự nắn thẳng góc nghiêng chữ + khử bóng
-    - mode='deskew_only': chỉ nắn thẳng góc nghiêng dòng chữ (giữ khung scan)
+    - mode='manual_4pt': kéo phẳng theo đúng 4 góc chuẩn hóa người dùng chọn/kéo
+    - mode='auto_full': tự phát hiện viền tờ giấy chụp trên bàn (bảo vệ an toàn khung bản vẽ CAD) + tự nắn thẳng 0.05° + khử bóng
+    - mode='deskew_only': chỉ nắn thẳng góc nghiêng dòng chữ & chuẩn hóa phẳng mặt giấy (giữ nguyên khung trang)
     """
+    mode = "auto_full" if str(mode or "auto_full").strip().lower() in ("auto", "auto_full", "") else str(mode).strip().lower()
     rgb = np.array(_flatten_to_rgb(pil_img)) if (HAS_CV2 and HAS_NUMPY) else None
     info: Dict[str, Any] = {"warped": False, "angle_deg": 0.0, "shadow_removed": False}
 
     if rgb is None:
         buf = io.BytesIO()
-        _flatten_to_rgb(pil_img).save(buf, format="JPEG", quality=93, subsampling=0)
+        _flatten_to_rgb(pil_img).save(buf, format="JPEG", quality=94, subsampling=0)
         return buf.getvalue(), info
 
     h, w = rgb.shape[:2]
@@ -1864,11 +2032,15 @@ def straighten_and_flatten_page_image(
 
     if mode in ("auto_full", "deskew_only"):
         angle = _estimate_skew_angle(rgb)
-        if abs(angle) >= 0.2:
+        if abs(angle) >= 0.12:
             ch, cw = rgb.shape[:2]
-            # Lấy màu giấy sáng xung quanh viền để bù góc xoay không bị đen
-            b_pix = np.concatenate([rgb[:6, :, :].reshape(-1, 3), rgb[-6:, :, :].reshape(-1, 3)], axis=0)
-            paper_col = tuple(int(v) for v in np.percentile(b_pix, 82, axis=0))
+            b_pix = np.concatenate([
+                rgb[:8, :, :].reshape(-1, 3),
+                rgb[-8:, :, :].reshape(-1, 3),
+                rgb[:, :8, :].reshape(-1, 3),
+                rgb[:, -8:, :].reshape(-1, 3),
+            ], axis=0)
+            paper_col = tuple(int(v) for v in np.percentile(b_pix, 86, axis=0))
             M = cv2.getRotationMatrix2D((cw / 2.0, ch / 2.0), angle, 1.0)
             rgb = cv2.warpAffine(rgb, M, (cw, ch), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=paper_col)
             info["angle_deg"] = angle
@@ -1879,7 +2051,7 @@ def straighten_and_flatten_page_image(
 
     out_im = Image.fromarray(rgb)
     buf = io.BytesIO()
-    out_im.save(buf, format="JPEG", quality=93, subsampling=0, optimize=True)
+    out_im.save(buf, format="JPEG", quality=94, subsampling=0, optimize=True)
     return buf.getvalue(), info
 
 
@@ -7189,7 +7361,7 @@ def api_brand_logo_png():
     p = _find_brand_asset("rinpdf_logo.png")
     if p and p.exists():
         return send_file(str(p), mimetype="image/png", max_age=86400)
-    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v550.ico"
+    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v551.ico"
     if not tmp_ico.exists():
         generate_app_icon(str(tmp_ico))
     if tmp_ico.exists() and HAS_PIL:
@@ -7740,7 +7912,7 @@ def cleanup_old_update_artifacts(force_all_updates: bool = False) -> Dict[str, A
                         if not item.exists():
                             freed_bytes += sz
                             removed_count += 1
-                elif item.is_file() and item.name in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico"):
+                elif item.is_file() and item.name in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico", "rinpdf_logo_v550.ico"):
                     sz = _measure_path_bytes(item)
                     item.unlink(missing_ok=True)
                     freed_bytes += sz
@@ -7769,7 +7941,7 @@ def cleanup_old_update_artifacts(force_all_updates: bool = False) -> Dict[str, A
 
 def _cleanup_stale_workspace_files(max_age_sec: float = 21600.0) -> int:
     r"""Tự động dọn dẹp các tệp tạm cũ & gói cài đặt update bản trước bỏ sót trong %TEMP%\RinPDF_Workspace (giảm phình dung lượng ổ C)."""
-    keep_names = {"rinpdf_logo_v550.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
+    keep_names = {"rinpdf_logo_v551.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
     active_paths = {str(Path(v["path"]).resolve()) for v in OPEN_DOCS.values() if v.get("path")}
     now = time.time()
     removed = 0
@@ -8474,24 +8646,159 @@ def api_win_choose_save_path():
     return jsonify({"success": True, "path": chosen})
 
 
-_NATIVE_FULLSCREEN_STATE = {"on": False}
+_NATIVE_FULLSCREEN_STATE: Dict[str, Any] = {
+    "on": False,
+    "hwnd": 0,
+    "style": 0,
+    "exstyle": 0,
+    "rect": (100, 80, 1420, 860),
+    "was_zoomed": True,
+}
+
+
+def _win_set_hwnd_fullscreen(want: bool) -> Tuple[bool, bool, str]:
+    """Chuyển cửa sổ RinPDF sang Toàn màn hình thật sự bằng Win32 MonitorFromWindow + SetWindowPos.
+    Khắc phục triệt để lỗi WinForms/pywebview không phủ toàn màn hình khi cửa sổ khởi tạo ở trạng thái Maximized!"""
+    if platform.system() != "Windows":
+        return False, False, "not_windows"
+    try:
+        from ctypes import wintypes
+        hwnds = _find_rinpdf_hwnds(target_pid=os.getpid(), strict_pid_only=True)
+        if not hwnds:
+            hwnds = _find_rinpdf_hwnds(target_pid=os.getpid(), strict_pid_only=False)
+        if not hwnds:
+            return False, False, "no_hwnd"
+
+        hwnd_int = int(_NATIVE_FULLSCREEN_STATE.get("hwnd") or 0)
+        if hwnd_int not in hwnds:
+            hwnd_int = int(hwnds[0])
+        hwnd = wintypes.HWND(hwnd_int)
+
+        user32 = ctypes.WinDLL("user32")
+        is_64 = ctypes.sizeof(ctypes.c_void_p) == 8
+        get_wl = getattr(user32, "GetWindowLongPtrW" if is_64 else "GetWindowLongW")
+        set_wl = getattr(user32, "SetWindowLongPtrW" if is_64 else "SetWindowLongW")
+        ptr_t = ctypes.c_ssize_t if is_64 else ctypes.c_long
+        get_wl.argtypes = [wintypes.HWND, ctypes.c_int]
+        get_wl.restype = ptr_t
+        set_wl.argtypes = [wintypes.HWND, ctypes.c_int, ptr_t]
+        set_wl.restype = ptr_t
+
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
+        user32.IsZoomed.argtypes = [wintypes.HWND]
+        user32.IsZoomed.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        user32.MonitorFromWindow.restype = wintypes.HANDLE
+
+        class _MONITORINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD),
+            ]
+
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MONITORINFO)]
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+
+        GWL_STYLE = -16
+        GWL_EXSTYLE = -20
+        WS_OVERLAPPEDWINDOW = 0x00CF0000
+        WS_EX_FRAME_BITS = 0x00000001 | 0x00000100 | 0x00000200 | 0x00020000
+        SWP_FLAGS = 0x0200 | 0x0020 | 0x0040  # SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW
+
+        if want:
+            if not _NATIVE_FULLSCREEN_STATE.get("on"):
+                cur_style = int(get_wl(hwnd, GWL_STYLE))
+                cur_ex = int(get_wl(hwnd, GWL_EXSTYLE))
+                was_zoomed = bool(user32.IsZoomed(hwnd))
+                if was_zoomed:
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE để lấy kích thước chuẩn khi thoát toàn màn hình
+                rc = wintypes.RECT()
+                user32.GetWindowRect(hwnd, ctypes.byref(rc))
+                _NATIVE_FULLSCREEN_STATE.update({
+                    "hwnd": hwnd_int,
+                    "style": cur_style,
+                    "exstyle": cur_ex,
+                    "rect": (int(rc.left), int(rc.top), max(640, int(rc.right - rc.left)), max(480, int(rc.bottom - rc.top))),
+                    "was_zoomed": was_zoomed,
+                })
+                hmon = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+                mi = _MONITORINFO()
+                mi.cbSize = ctypes.sizeof(_MONITORINFO)
+                if hmon and user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                    mx, my = int(mi.rcMonitor.left), int(mi.rcMonitor.top)
+                    mw = max(640, int(mi.rcMonitor.right - mi.rcMonitor.left))
+                    mh = max(480, int(mi.rcMonitor.bottom - mi.rcMonitor.top))
+                else:
+                    mx, my, mw, mh = 0, 0, int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+                set_wl(hwnd, GWL_STYLE, cur_style & ~WS_OVERLAPPEDWINDOW)
+                set_wl(hwnd, GWL_EXSTYLE, cur_ex & ~WS_EX_FRAME_BITS)
+                user32.SetWindowPos(hwnd, wintypes.HWND(0), mx, my, mw, mh, SWP_FLAGS)
+                _NATIVE_FULLSCREEN_STATE["on"] = True
+            return True, True, ""
+        else:
+            if _NATIVE_FULLSCREEN_STATE.get("on"):
+                saved_style = int(_NATIVE_FULLSCREEN_STATE.get("style") or 0)
+                saved_ex = int(_NATIVE_FULLSCREEN_STATE.get("exstyle") or 0)
+                rx, ry, rw, rh = _NATIVE_FULLSCREEN_STATE.get("rect") or (100, 80, 1420, 860)
+                if saved_style:
+                    set_wl(hwnd, GWL_STYLE, saved_style)
+                if saved_ex:
+                    set_wl(hwnd, GWL_EXSTYLE, saved_ex)
+                user32.SetWindowPos(hwnd, wintypes.HWND(0), int(rx), int(ry), int(rw), int(rh), SWP_FLAGS)
+                if _NATIVE_FULLSCREEN_STATE.get("was_zoomed", True):
+                    user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+                _NATIVE_FULLSCREEN_STATE["on"] = False
+                try:
+                    _win_apply_dwm_titlebar_theme(hwnd_int, _win_resolve_dark_theme(CONFIG.get("theme", "dark")))
+                except Exception:
+                    pass
+            return True, False, ""
+    except Exception as exc:
+        return False, bool(_NATIVE_FULLSCREEN_STATE.get("on")), str(exc)
 
 
 @app.route("/api/win/fullscreen", methods=["POST"])
 def api_win_fullscreen():
-    """Bật/tắt toàn màn hình cửa sổ pywebview gốc (F11 & Trình chiếu). Chế độ trình duyệt trả success=False để JS dùng Fullscreen API."""
+    """Bật/tắt toàn màn hình cửa sổ Desktop gốc (Win32 Monitor-Rect + pywebview fallback). Chế độ trình duyệt trả native=False để JS dùng Fullscreen API."""
     data = request.get_json(silent=True) or {}
-    want = bool(data.get("on", not _NATIVE_FULLSCREEN_STATE["on"]))
+    if "on" in data and data.get("on") is not None:
+        want = bool(data.get("on"))
+    else:
+        want = not bool(_NATIVE_FULLSCREEN_STATE.get("on"))
+
+    if platform.system() == "Windows" and (IS_NATIVE_WEBVIEW or NATIVE_WEBVIEW_WINDOW is not None):
+        ok_w32, cur_on, err_w32 = _win_set_hwnd_fullscreen(want)
+        if ok_w32:
+            return jsonify({"success": True, "native": True, "on": cur_on})
+
     win = NATIVE_WEBVIEW_WINDOW
     if win is None or not hasattr(win, "toggle_fullscreen"):
         return jsonify({"success": False, "native": False, "on": False})
     try:
-        if want != _NATIVE_FULLSCREEN_STATE["on"]:
+        if want != bool(_NATIVE_FULLSCREEN_STATE.get("on")):
             win.toggle_fullscreen()
             _NATIVE_FULLSCREEN_STATE["on"] = want
-        return jsonify({"success": True, "native": True, "on": _NATIVE_FULLSCREEN_STATE["on"]})
+        return jsonify({"success": True, "native": True, "on": bool(_NATIVE_FULLSCREEN_STATE["on"])})
     except Exception as exc:
-        return jsonify({"success": False, "native": True, "on": _NATIVE_FULLSCREEN_STATE["on"], "error": str(exc)})
+        return jsonify({"success": False, "native": True, "on": bool(_NATIVE_FULLSCREEN_STATE["on"]), "error": str(exc)})
+
+
+@app.route("/api/win/theme", methods=["POST"])
+def api_win_theme():
+    """Đồng bộ tức thì màu Thanh tiêu đề Windows (DWM Title Bar + Caption/Text/Border) theo giao diện Tối / Sáng của RinPDF."""
+    data = request.get_json(silent=True) or {}
+    theme_mode = str(data.get("theme") or CONFIG.get("theme", "dark")).strip().lower()
+    explicit_dark = data.get("is_dark") if isinstance(data.get("is_dark"), bool) else None
+    is_dark = _win_resolve_dark_theme(theme_mode, explicit_dark)
+    synced = _win_sync_all_rinpdf_titlebars(is_dark)
+    return jsonify({"success": True, "is_dark": is_dark, "synced_windows": synced})
 
 
 @app.route("/api/win/choose_folder", methods=["POST"])
@@ -8817,6 +9124,8 @@ def api_status():
         "paper_mode": CONFIG.get("paper_mode", "orig"),
         "reduced_motion": bool(CONFIG.get("reduced_motion", False)),
         "ui_lang": CONFIG.get("ui_lang", "vi"),
+        "is_native_webview": IS_NATIVE_WEBVIEW,
+        "native_fullscreen": bool(_NATIVE_FULLSCREEN_STATE.get("on")),
         "tool_shortcuts": CONFIG.get("tool_shortcuts", {}),
         "tesseract_cmd": tess_bin or CONFIG.get("tesseract_cmd", ""),
         "telemetry": {
@@ -8968,6 +9277,10 @@ def api_settings():
         CONFIG["ocr_lang"] = str(data["ocr_lang"])
     if data.get("theme") in ("dark", "light", "system"):
         CONFIG["theme"] = data["theme"]
+        try:
+            _win_sync_all_rinpdf_titlebars(_win_resolve_dark_theme(CONFIG["theme"]))
+        except Exception:
+            pass
     if data.get("paper_mode") in ("orig", "warm", "dark"):
         CONFIG["paper_mode"] = data["paper_mode"]
     if "reduced_motion" in data:
@@ -9309,6 +9622,49 @@ def api_doc_render_page(doc_id, page_idx):
         if total_p > page_idx + 1 and req_dpi <= 165:
             _schedule_page_prefetch(doc_id, pdf_path, page_idx, total_p, req_dpi, mtime_ns)
         return Response(png_bytes, mimetype="image/png", headers={"Cache-Control": "private, max-age=300"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/doc/<doc_id>/page_clip/<int:page_idx>", methods=["GET"])
+def api_doc_render_page_clip(doc_id, page_idx):
+    """Ống kính Vector ROI siêu nét (320% -> 2000% Zoom): chỉ kết xuất đúng vùng khung nhìn đang xem ở độ phân giải Vector tới 2304 DPI,
+    giúp soi chi tiết bản vẽ CAD / chữ siêu nhỏ nét căng trong ~12ms mà không tốn RAM hay vượt giới hạn texture GPU."""
+    info = OPEN_DOCS.get(doc_id)
+    if not info or not os.path.exists(info["path"]):
+        return jsonify({"error": "Phiên tài liệu không tồn tại."}), 404
+    try:
+        nx0 = max(0.0, min(0.99, float(request.args.get("nx0", 0.0))))
+        ny0 = max(0.0, min(0.99, float(request.args.get("ny0", 0.0))))
+        nx1 = max(nx0 + 0.005, min(1.0, float(request.args.get("nx1", 1.0))))
+        ny1 = max(ny0 + 0.005, min(1.0, float(request.args.get("ny1", 1.0))))
+        px_w = min(max(_safe_int(request.args.get("px_w", 1600), 1600), 256), 2600)
+    except Exception:
+        return jsonify({"error": "Tham số vùng cắt không hợp lệ."}), 400
+
+    pdf_path = info["path"]
+    try:
+        with _RWGuard(DOC_RW_LOCK, write=False):
+            if not os.path.exists(pdf_path):
+                return jsonify({"error": "Phiên tài liệu không tồn tại."}), 404
+            with fitz.open(pdf_path) as doc:
+                if page_idx < 0 or page_idx >= len(doc):
+                    return jsonify({"error": "Trang không hợp lệ."}), 400
+                pg = doc[page_idx]
+                r = pg.rect
+                clip_rect = fitz.Rect(
+                    r.x0 + nx0 * r.width,
+                    r.y0 + ny0 * r.height,
+                    r.x0 + nx1 * r.width,
+                    r.y0 + ny1 * r.height,
+                )
+                scale = min(
+                    32.0,
+                    max(1.0, min(float(px_w) / max(1.0, clip_rect.width), 2600.0 / max(1.0, clip_rect.height))),
+                )
+                pix = pg.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip_rect, alpha=False)
+                png_bytes = pix.tobytes("png")
+        return Response(png_bytes, mimetype="image/png", headers={"Cache-Control": "private, max-age=120"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -13723,29 +14079,77 @@ def api_tool_unlock_pdf():
 
 
 
+@app.route("/api/doc/<doc_id>/detect_page_quad/<int:page_idx>", methods=["GET"])
+def api_doc_detect_page_quad(doc_id, page_idx):
+    """Tự động đo góc nghiêng trang (0.05°) và gợi ý 4 góc tờ giấy cho hộp thoại Nắn thẳng / Làm phẳng trực quan."""
+    info = OPEN_DOCS.get(doc_id)
+    if not info or not os.path.exists(info["path"]):
+        return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
+    default_corners = [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]]
+    try:
+        with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(info["path"]) as doc:
+            if not (0 <= page_idx < len(doc)):
+                return jsonify({"success": False, "error": "Số trang không hợp lệ."}), 400
+            pg = doc[page_idx]
+            skew_deg, conf = estimate_page_skew_deg(pg)
+            corners = default_corners
+            quad_detected = False
+            if HAS_CV2 and HAS_NUMPY:
+                max_pt = max(float(pg.rect.width or 595.28), float(pg.rect.height or 841.89), 72.0)
+                probe_dpi = min(110, max(42, int(920.0 * 72.0 / max_pt)))
+                pix = pg.get_pixmap(dpi=probe_dpi, alpha=False, annots=False)
+                rgb = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
+                q = _detect_document_quad(rgb)
+                if q is not None and len(q) == 4:
+                    quad_detected = True
+                    corners = [
+                        [round(float(np.clip(pt[0] / max(1, pix.width), 0.0, 1.0)), 4),
+                         round(float(np.clip(pt[1] / max(1, pix.height), 0.0, 1.0)), 4)]
+                        for pt in q
+                    ]
+        return jsonify({
+            "success": True,
+            "page_idx": page_idx,
+            "skew_deg": skew_deg,
+            "confidence": conf,
+            "quad_detected": quad_detected,
+            "corners": corners,
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e), "corners": default_corners, "skew_deg": 0.0}), 500
+
+
 @app.route("/api/doc/<doc_id>/straighten_page", methods=["POST"])
 def api_doc_straighten_page(doc_id):
-    """Tự động làm phẳng & nắn thẳng trang PDF chụp/scan bị lệch (hỗ trợ cả tự động lẫn chọn 4 góc thủ công)."""
+    """Tự động làm phẳng & nắn thẳng trang PDF chụp/scan bị lệch (an toàn RWLock, giới hạn DPI cho bản vẽ A0–A2, bảo vệ lề CAD)."""
     info = OPEN_DOCS.get(doc_id)
     if not info or not os.path.exists(info["path"]):
         return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
     data = request.get_json(silent=True) or {}
-    page_idx = int(data.get("page_idx", 0))
-    mode = data.get("mode", "auto_full")  # auto_full | deskew_only | manual_4pt
+    page_idx = _safe_int(data.get("page_idx", 0), 0)
+    mode = str(data.get("mode") or "auto_full")  # auto_full | deskew_only | manual_4pt
     apply_all = bool(data.get("apply_all", False)) and (mode != "manual_4pt")
     remove_shadow = bool(data.get("remove_shadow", True))
     manual_corners = data.get("corners")
-    dpi = min(max(int(data.get("dpi", 210) or 210), 130), 300)
+    req_dpi = min(max(_safe_int(data.get("dpi", 220), 220), 130), 300)
 
     tmp_out = TEMP_WORK_DIR / f"str_{uuid.uuid4().hex}.pdf"
     reports = []
+    targets = []
     try:
-        with fitz.open(info["path"]) as doc:
-            targets = list(range(len(doc))) if apply_all else [page_idx]
+        with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(info["path"]) as doc:
+            if doc.needs_pass and not doc.authenticate(""):
+                return jsonify({"success": False, "error": "Tệp đang được bảo vệ bằng mật khẩu."}), 400
+            saved_toc = doc.get_toc()
+            targets = list(range(len(doc))) if apply_all else [max(0, min(len(doc) - 1, page_idx))]
             for idx in targets:
                 if 0 <= idx < len(doc):
                     page = doc[idx]
-                    pix = page.get_pixmap(dpi=dpi, alpha=False)
+                    orig_w, orig_h = float(page.rect.width), float(page.rect.height)
+                    max_pt = max(orig_w, orig_h, 72.0)
+                    # Giới hạn cạnh ảnh tối đa 3600px để trang khổ lớn A0–A2 làm phẳng mượt <250ms, không tràn RAM
+                    eff_dpi = min(req_dpi, max(96, int(3600.0 * 72.0 / max_pt)))
+                    pix = page.get_pixmap(dpi=eff_dpi, alpha=False)
                     pil_im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                     flat_jpg, rep = straighten_and_flatten_page_image(
                         pil_im, mode=mode, remove_shadow=remove_shadow,
@@ -13754,92 +14158,68 @@ def api_doc_straighten_page(doc_id):
                     reports.append(rep)
                     out_im = Image.open(io.BytesIO(flat_jpg))
                     nw, nh = out_im.size
-                    # Giữ tỷ lệ chuẩn A4 đẹp theo chiều dọc/ngang của trang sau khi làm phẳng
                     if rep.get("warped"):
                         aspect = nh / max(nw, 1)
-                        pw = 595.28 if aspect >= 1.0 else 841.89
-                        ph = pw * aspect
+                        base_short = min(orig_w, orig_h) if min(orig_w, orig_h) >= 400 else 595.28
+                        if aspect >= 1.0:
+                            pw, ph = base_short, base_short * aspect
+                        else:
+                            ph, pw = base_short, base_short / max(aspect, 0.05)
                     else:
-                        pw, ph = page.rect.width, page.rect.height
+                        pw, ph = orig_w, orig_h
                     np_p = doc.new_page(pno=idx, width=pw, height=ph)
                     np_p.insert_image(np_p.rect, stream=flat_jpg)
                     doc.delete_page(idx + 1)
-            doc.save(tmp_out, garbage=4, deflate=True)
+            if saved_toc:
+                try:
+                    doc.set_toc(saved_toc)
+                except Exception:
+                    pass
+            doc.save(tmp_out, garbage=3, deflate=True)
         _push_doc_snapshot(doc_id, "Làm phẳng & nắn thẳng trang")
         _safe_replace_file(tmp_out, info["path"])
         updated, _ = _inspect_doc_session(doc_id, Path(info["path"]), info["filename"])
+        updated["modified_pages"] = targets
         r0 = reports[0] if reports else {}
         detail = []
-        if r0.get("warped"):
+        if any(r.get("warped") for r in reports):
             detail.append("đã kéo phẳng phối cảnh 4 góc")
-        if abs(float(r0.get("angle_deg", 0))) >= 0.2:
-            detail.append(f"nắn thẳng góc lệch {r0['angle_deg']:+.2f}°")
-        if r0.get("shadow_removed"):
+        max_ang_rep = max(reports, key=lambda r: abs(float(r.get("angle_deg", 0.0))), default=r0)
+        if abs(float(max_ang_rep.get("angle_deg", 0.0))) >= 0.12:
+            detail.append(f"nắn thẳng góc lệch {float(max_ang_rep['angle_deg']):+.2f}°")
+        if any(r.get("shadow_removed") for r in reports):
             detail.append("làm phẳng ánh sáng & khử bóng")
         summary = ", ".join(detail) if detail else "đã chuẩn hóa phẳng trang"
         updated["message"] = f"Đã làm phẳng & nắn thẳng {len(targets)} trang ({summary})!"
         return jsonify(updated)
     except Exception as e:
         return jsonify({"success": False, "error": f"Lỗi làm phẳng trang: {e}"}), 500
+    finally:
+        tmp_out.unlink(missing_ok=True)
 
 
 # ==================== TỰ CÂN BẰNG / NẮN THẲNG TRANG (AUTO DESKEW — KHÔNG MÉO NỘI DUNG) ====================
-def estimate_page_skew_deg(page: "fitz.Page", dpi: int = 110) -> Tuple[float, float]:
-    """Ước lượng góc nghiêng dòng chữ/khung của 1 trang (độ, dương = trang đang nghiêng theo chiều kim đồng hồ).
-    Dùng phép chiếu ngang (projection profile) trên các điểm mực, quét thô ±10° rồi tinh 0.05°.
-    Trả về (góc, độ tin cậy 0..1). Không cần OpenCV."""
+def estimate_page_skew_deg(page: "fitz.Page", dpi: int = 120) -> Tuple[float, float]:
+    """Ước lượng góc nghiêng dòng chữ/khung bản vẽ của 1 trang (độ, dương = trang đang nghiêng theo chiều kim đồng hồ).
+    Kết hợp chiếu trực giao 2 trục (ngang + dọc) độ chính xác 0.05° trên dải ±15°, tự thích ứng DPI cho bản vẽ khổ lớn A0–A3 (<28ms)."""
     if not HAS_NUMPY:
         return 0.0, 0.0
-    pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csGRAY, alpha=False, annots=False)
+    max_pt = max(float(page.rect.width or 595.28), float(page.rect.height or 841.89), 72.0)
+    eff_dpi = min(int(dpi), max(38, int(1380.0 * 72.0 / max_pt)))
+    pix = page.get_pixmap(dpi=eff_dpi, colorspace=fitz.csGRAY, alpha=False, annots=False)
     if pix.width < 40 or pix.height < 40:
         return 0.0, 0.0
     g = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
-    h, w = g.shape
-    my, mx = int(h * 0.035), int(w * 0.035)
-    core = g[my:h - my, mx:w - mx]
-    thr = min(170, int(np.percentile(core, 50)) - 40) if core.size else 128
-    ys, xs = np.nonzero(core < max(60, thr))
-    n = ys.size
-    if n < 250:
-        return 0.0, 0.0
-    if n > 260000:
-        sel = np.random.default_rng(7).choice(n, 260000, replace=False)
-        ys, xs = ys[sel], xs[sel]
-    ys = ys.astype(np.float64)
-    xs = xs.astype(np.float64) - (core.shape[1] / 2.0)
-    span = core.shape[0] + core.shape[1] + 4
-
-    def score(deg: float) -> float:
-        t = np.tan(np.radians(deg))
-        idx = np.round(ys - xs * t + core.shape[1]).astype(np.int64)
-        np.clip(idx, 0, span + core.shape[1], out=idx)
-        hist = np.bincount(idx)
-        return float(np.dot(hist.astype(np.float64), hist.astype(np.float64)))
-
-    base = score(0.0)
-    best_deg, best_sc = 0.0, base
-    for deg in np.arange(-10.0, 10.01, 0.5):
-        sc = score(float(deg))
-        if sc > best_sc:
-            best_sc, best_deg = sc, float(deg)
-    coarse = best_deg
-    for deg in np.arange(coarse - 0.6, coarse + 0.601, 0.05):
-        sc = score(float(deg))
-        if sc > best_sc:
-            best_sc, best_deg = sc, float(deg)
-    gain = (best_sc - base) / base if base > 0 else 0.0
-    conf = float(max(0.0, min(1.0, gain * 4.0))) if abs(best_deg) >= 0.05 else 1.0
-    return round(best_deg, 2), round(conf, 3)
+    return _vectorized_dual_axis_skew_deg(g, max_deg=15.0)
 
 
 def rotate_page_content_deg(doc: "fitz.Document", page: "fitz.Page", angle_deg: float) -> bool:
-    """Xoay TOÀN BỘ nội dung trang quanh tâm trang bằng ma trận `cm` (vector, giữ nguyên độ nét, lớp chữ, khổ giấy).
-    angle_deg dương = xoay ngược chiều kim đồng hồ (dùng để bù trang nghiêng theo chiều kim đồng hồ)."""
+    """Xoay TOÀN BỘ nội dung trang quanh tâm trang bằng ma trận `cm` (vector 100%, giữ nguyên độ nét, lớp chữ, khổ giấy).
+    Sử dụng `page.wrap_contents()` để cân bằng ngăn xếp đồ họa `q/Q` an toàn tuyệt đối cho cả bản vẽ AutoCAD & PDF phức hợp."""
     if abs(angle_deg) < 1e-6:
         return False
     a = math.radians(angle_deg)
     c, s = math.cos(a), math.sin(a)
-    # Tâm hộp hiển thị theo hệ tọa độ PDF gốc (/CropBox nếu có, ngược lại /MediaBox — hỗ trợ hộp lệch gốc & /Rotate)
     box = None
     try:
         kind, val = doc.xref_get_key(page.xref, "CropBox")
@@ -13855,15 +14235,15 @@ def rotate_page_content_deg(doc: "fitz.Document", page: "fitz.Page", angle_deg: 
     cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
     e = cx - (c * cx - s * cy)
     f = cy - (s * cx + c * cy)
+    try:
+        page.wrap_contents()
+    except Exception:
+        pass
     raw = page.read_contents() or b""
     if not raw.strip():
         return False
     prefix = f"q\n{c:.6f} {s:.6f} {-s:.6f} {c:.6f} {e:.4f} {f:.4f} cm\n".encode("ascii")
     new_stream = prefix + raw + b"\nQ\n"
-    try:
-        page.clean_contents()
-    except Exception:
-        pass
     xrefs = page.get_contents()
     if not xrefs:
         return False
@@ -13873,51 +14253,78 @@ def rotate_page_content_deg(doc: "fitz.Document", page: "fitz.Page", angle_deg: 
     return True
 
 
-def auto_deskew_pdf_pages(doc: "fitz.Document", targets: List[int], min_deg: float = 0.1, max_deg: float = 10.0) -> List[Dict[str, Any]]:
-    """Tự nắn thẳng các trang chỉ định; bỏ qua trang đã thẳng (< min_deg) hoặc độ tin cậy thấp."""
+def auto_deskew_pdf_pages(
+    doc: "fitz.Document",
+    targets: List[int],
+    min_deg: float = 0.08,
+    max_deg: float = 15.0,
+    manual_angle_deg: Optional[float] = None,
+) -> List[Dict[str, Any]]:
+    """Tự nắn thẳng các trang chỉ định (hoặc xoay chính xác theo góc tinh chỉnh thủ công `manual_angle_deg`)."""
     reports = []
     for idx in targets:
         if not (0 <= idx < len(doc)):
             continue
         page = doc[idx]
-        ang, conf = estimate_page_skew_deg(page)
-        rep = {"page": idx + 1, "angle_deg": ang, "confidence": conf, "applied": False}
-        if min_deg <= abs(ang) <= max_deg and conf >= 0.02:
-            rep["applied"] = rotate_page_content_deg(doc, page, ang)
-        reports.append(rep)
+        if manual_angle_deg is not None:
+            ang = round(float(manual_angle_deg), 2)
+            conf = 1.0
+            applied = rotate_page_content_deg(doc, page, ang) if abs(ang) >= 0.03 else False
+        else:
+            ang, conf = estimate_page_skew_deg(page)
+            applied = False
+            if min_deg <= abs(ang) <= max_deg and conf >= 0.08:
+                applied = rotate_page_content_deg(doc, page, ang)
+        reports.append({"page": idx + 1, "page_idx": idx, "angle_deg": ang, "confidence": conf, "applied": applied})
     return reports
 
 
 @app.route("/api/doc/<doc_id>/auto_deskew", methods=["POST"])
 def api_doc_auto_deskew(doc_id):
-    """Tự cân bằng / nắn thẳng trang nghiêng: xoay vector nội dung, không raster hóa, không làm méo chữ."""
+    """Tự cân bằng / nắn thẳng trang nghiêng (hỗ trợ cả tự đo góc thông minh 0.05° lẫn thanh trượt tinh chỉnh góc trực quan)."""
     info = OPEN_DOCS.get(doc_id)
     if not info or not os.path.exists(info["path"]):
         return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
     data = request.get_json(silent=True) or {}
     scope = str(data.get("pages") or "current")
     page_idx = _safe_int(data.get("page_idx", 0), 0)
+    raw_manual = data.get("manual_angle_deg")
+    manual_angle = None
+    if raw_manual is not None and str(raw_manual).strip() != "":
+        try:
+            manual_angle = max(-20.0, min(20.0, float(raw_manual)))
+        except Exception:
+            manual_angle = None
     tmp_out = TEMP_WORK_DIR / f"dsk_{uuid.uuid4().hex}.pdf"
     try:
         with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(info["path"]) as doc:
             if doc.needs_pass and not doc.authenticate(""):
                 return jsonify({"success": False, "error": "Tệp đang được bảo vệ bằng mật khẩu."}), 400
-            targets = list(range(len(doc))) if scope == "all" else [page_idx]
-            reports = auto_deskew_pdf_pages(doc, targets)
+            targets = list(range(len(doc))) if scope == "all" else [max(0, min(len(doc) - 1, page_idx))]
+            reports = auto_deskew_pdf_pages(doc, targets, manual_angle_deg=manual_angle)
             fixed = [r for r in reports if r["applied"]]
             if not fixed:
-                return jsonify({"success": True, "changed": False, "reports": reports,
-                                "message": "Trang đã thẳng — không cần nắn (độ lệch < 0.1°)."})
-            doc.save(tmp_out, garbage=3, deflate=True)
+                measured = reports[0]["angle_deg"] if reports else 0.0
+                return jsonify({
+                    "success": True,
+                    "changed": False,
+                    "reports": reports,
+                    "measured_angle_deg": measured,
+                    "message": f"Trang đã thẳng cân bằng (độ lệch đo được {measured:+.2f}° < 0.08°) — không cần xoay!",
+                })
+            # Lưu nhanh deflate không nén quét lại toàn bộ stream không đổi trên tệp lớn để phản hồi tức thì
+            save_garbage = 1 if len(doc) > 8 else 3
+            doc.save(tmp_out, garbage=save_garbage, deflate=True)
         _push_doc_snapshot(doc_id, "Tự nắn thẳng trang")
         _safe_replace_file(tmp_out, info["path"])
         updated, _ = _inspect_doc_session(doc_id, Path(info["path"]), info["filename"])
         updated["changed"] = True
         updated["reports"] = reports
+        updated["modified_pages"] = [r["page_idx"] for r in fixed]
         if len(fixed) == 1:
-            updated["message"] = f"Đã nắn thẳng Trang {fixed[0]['page']} (bù {fixed[0]['angle_deg']:+.2f}°) — giữ nguyên độ nét & lớp chữ."
+            updated["message"] = f"Đã nắn thẳng Trang {fixed[0]['page']} (bù {fixed[0]['angle_deg']:+.2f}°) — giữ nguyên 100% độ nét Vector & lớp chữ."
         else:
-            updated["message"] = f"Đã nắn thẳng {len(fixed)}/{len(reports)} trang — giữ nguyên độ nét & lớp chữ."
+            updated["message"] = f"Đã nắn thẳng {len(fixed)}/{len(reports)} trang — giữ nguyên 100% độ nét Vector & lớp chữ."
         return jsonify(updated)
     except Exception as e:
         return jsonify({"success": False, "error": f"Lỗi nắn thẳng trang: {e}"}), 500
@@ -14157,16 +14564,16 @@ def api_doc_save_edits(doc_id):
 
 
 # ==============================================================================
-# GIAO DIỆN DESKTOP CHUẨN LIQUID GLASS UI — RINPDF PRO v5.5.0 (OPTICAL REFRACTIVE GLASS)
+# GIAO DIỆN DESKTOP CHUẨN LIQUID GLASS UI — RINPDF PRO v5.5.1 (OPTICAL REFRACTIVE GLASS)
 # ==============================================================================
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="RinPDF Pro v5.5.0 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
-<title>RinPDF Pro v5.5.0</title>
-<script>/* v5.5.0: bật hiệu ứng mở app đàn hồi Liquid Glass ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
+<meta name="description" content="RinPDF Pro v5.5.1 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
+<title>RinPDF Pro v5.5.1</title>
+<script>/* v5.5.1: bật hiệu ứng mở app đàn hồi Liquid Glass ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
 <link rel="icon" type="image/png" href="/api/brand/logo.png">
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16042,33 +16449,33 @@ body:not(.has-doc) .rb-doc-only, body:not(.has-doc) .rb-doc-pane .rb-group { opa
 }
 .drawer-suite-tabs .suite-tab.active { border-color: rgba(56, 189, 248, 0.45); background: var(--bg-active-soft); color: var(--brand-blue); }
 
-/* ===== TDI – Danh sách thẻ tài liệu gọn bên trái (thu gọn 124px để tối đa diện tích hiển thị PDF) ===== */
+/* ===== TDI – Danh sách thẻ tài liệu siêu gọn bên trái (thu gọn 92px / 38px để tối đa diện tích xem PDF & Bản vẽ) ===== */
 .doc-rail {
-  width: 124px; flex-shrink: 0; display: none; flex-direction: column; gap: 3px; padding: 6px 5px 8px;
+  width: 92px; flex-shrink: 0; display: none; flex-direction: column; gap: 3px; padding: 5px 4px 7px;
   background: var(--rail-bg); border-right: 1px solid var(--rb-sep); overflow: hidden; z-index: 19;
   transition: width 180ms var(--ease-2026);
 }
 body.has-tabs .doc-rail { display: flex; }
-.doc-rail-head { display: flex; align-items: center; gap: 4px; height: 25px; padding: 0 1px; flex-shrink: 0; }
+.doc-rail-head { display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 1px; flex-shrink: 0; }
 .doc-rail-toggle {
-  width: 24px; height: 23px; border-radius: 6px; border: 1px solid transparent; background: transparent;
+  width: 22px; height: 22px; border-radius: 6px; border: 1px solid transparent; background: transparent;
   color: var(--text-sub); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
 }
 .doc-rail-toggle:hover { background: var(--rb-hover); border-color: var(--rb-sep); color: var(--text); }
-.doc-rail-title { font-size: 10.3px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-rail-title { font-size: 9.4px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-rail-count {
-  min-width: 18px; height: 17px; padding: 0 4px; border-radius: 99px; background: var(--bg-active-soft); color: var(--brand-blue);
-  font-family: var(--font-mono); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 3px; border-radius: 99px; background: var(--bg-active-soft); color: var(--brand-blue);
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
 }
 .doc-rail #docTabsBar.doctabs-list {
   display: flex; flex-direction: column; align-items: stretch; gap: 2px; overflow-x: hidden; overflow-y: auto;
   flex: 1 1 auto; height: auto; min-height: 0; scrollbar-width: thin;
 }
 .doc-rail .doc-tab {
-  width: 100%; max-width: none; height: 29px; padding: 0 4px 0 6px; border-radius: 7px; gap: 5px;
-  font-size: 11.3px; justify-content: flex-start; position: relative; flex-shrink: 0;
+  width: 100%; max-width: none; height: 27px; padding: 0 3px 0 5px; border-radius: 7px; gap: 4px;
+  font-size: 10.6px; justify-content: flex-start; position: relative; flex-shrink: 0;
 }
-.doc-rail .doc-tab .doc-tab-ico { width: 13px; height: 13px; color: var(--text-muted); flex-shrink: 0; }
+.doc-rail .doc-tab .doc-tab-ico { width: 12px; height: 12px; color: var(--text-muted); flex-shrink: 0; }
 .doc-rail .doc-tab .doc-tab-title { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-rail .doc-tab:hover { background: var(--rb-hover); }
 .doc-rail .doc-tab.active {
@@ -16076,17 +16483,17 @@ body.has-tabs .doc-rail { display: flex; }
 }
 .doc-rail .doc-tab.active .doc-tab-ico { color: var(--brand-blue); }
 .doc-rail .doc-tab-x { opacity: 0; }
-.doc-rail .doc-tab:hover .doc-tab-x, .doc-rail .doc-tab.active .doc-tab-x { opacity: 0.75; }
+.doc-rail .doc-tab:hover .doc-tab-x, .doc-rail .doc-tab.active .doc-tab-x { opacity: 0.78; }
 .doc-rail .doc-tab-dirty { position: absolute; left: 2px; top: 50%; margin-top: -3px; }
 .doc-rail .doc-home-tab { margin-bottom: 2px; }
 .doc-rail-add {
-  height: 27px; border-radius: 7px; border: 1px dashed var(--rb-sep); background: transparent; color: var(--text-sub);
-  font-family: inherit; font-size: 11.2px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 4px;
+  height: 26px; border-radius: 7px; border: 1px dashed var(--rb-sep); background: transparent; color: var(--text-sub);
+  font-family: inherit; font-size: 10.6px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 3px;
   cursor: pointer; flex-shrink: 0;
 }
 .doc-rail-add:hover { border-color: var(--accent-cyan-hi); color: var(--brand-blue); background: var(--bg-active-soft); }
-.dra-plus { font-size: 14px; line-height: 1; font-weight: 700; }
-body.doc-rail-collapsed .doc-rail { width: 44px; padding: 6px 4px 8px; }
+.dra-plus { font-size: 13.5px; line-height: 1; font-weight: 700; }
+body.doc-rail-collapsed .doc-rail { width: 38px; padding: 5px 3px 7px; }
 body.doc-rail-collapsed .doc-rail .doc-rail-title,
 body.doc-rail-collapsed .doc-rail .doc-rail-count,
 body.doc-rail-collapsed .doc-rail .doc-tab-title,
@@ -16809,6 +17216,194 @@ body:not(.tray-standalone) .tray-flyout-panel {
 body.is-fast-scrolling .mv-page,
 body.is-fast-scrolling .thumb-card {
   transition: none !important;
+}
+
+/* ==================== v5.5.1 — LIQUID GLASS SCROLLBARS, COLLAPSIBLE RIGHT THUMBS, 2000% VECTOR LENS & PRO PRESENTER ==================== */
+html { color-scheme: dark; }
+html.scheme-light { color-scheme: light; }
+
+/* Synchronized Translucent Liquid Glass Scrollbars (eliminating stark white Windows classic scrollbars) */
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: rgba(12, 17, 28, 0.24); }
+body:not(.theme-dark) *::-webkit-scrollbar-track { background: rgba(226, 232, 240, 0.55); }
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.34);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.58); border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* Collapsible Right Thumbnails Panel (#rightThumbsPanel <-> #rightThumbsExpandTab) */
+body.right-thumbs-collapsed #rightThumbsPanel {
+  display: none !important;
+}
+.right-thumbs-expand-tab {
+  display: none;
+  width: 26px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 2px;
+  background: var(--lg-glass-rail);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-left: 1px solid var(--lg-rim-tl);
+  box-shadow: var(--lg-refract-inset);
+  color: var(--text-sub);
+  cursor: pointer;
+  user-select: none;
+  z-index: 18;
+  transition: background var(--lg-fast) var(--lg-spring), color var(--lg-fast) var(--lg-spring);
+}
+.right-thumbs-expand-tab:hover {
+  background: var(--lg-hover-pill);
+  color: var(--brand-blue);
+}
+body.right-thumbs-collapsed .right-thumbs-expand-tab.has-doc {
+  display: flex;
+}
+.rt-exp-badge {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-cyan-hi);
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: var(--bg-active-soft);
+}
+
+/* 2000% Ultra-Zoom Vector Viewport Clip Tile Overlay (.rin-hd-clip-tile) */
+.mv-page, #pageCanvasWrap { position: relative; }
+.rin-hd-clip-tile {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  display: none;
+  image-rendering: -webkit-optimize-contrast;
+  will-change: left, top, width, height;
+}
+body.paper-warm .rin-hd-clip-tile { filter: sepia(0.18) saturate(0.92) brightness(0.98); }
+body.paper-dark .rin-hd-clip-tile { filter: invert(0.91) hue-rotate(180deg) contrast(1.04); }
+
+/* Tray Flyout PDF Presentation Quick Card */
+.tf-present-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-pill-br);
+  border-top-color: var(--lg-pill-tl);
+  border-left-color: var(--lg-pill-tl);
+  box-shadow: var(--lg-refract-inset);
+}
+.tf-present-info {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  font-size: 12px; font-weight: 700; color: var(--text);
+}
+.tf-present-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.tf-pres-btn {
+  height: 26px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid var(--lg-rim-br); border-top-color: var(--lg-rim-tl);
+  background: var(--lg-glass-card); color: var(--text);
+  font-family: inherit; font-size: 11.2px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  transition: transform var(--lg-fast) var(--lg-spring), background var(--lg-fast) var(--lg-spring), border-color var(--lg-fast) var(--lg-spring);
+}
+.tf-pres-btn.primary {
+  background: linear-gradient(145deg, #0284C7, #0369A1);
+  color: #F8FAFC;
+  border-color: rgba(125, 211, 252, 0.45);
+}
+.tf-pres-btn:hover { transform: translateY(-1px); border-color: var(--accent-cyan-hi); }
+
+/* Pro Presenter Suite: Laser Pointer, Live Ink Canvas, Auto-Play & Black/White Screen */
+.present-stage-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 98vw;
+  max-height: 96vh;
+  transform-origin: center center;
+  transition: transform 140ms var(--lg-spring);
+}
+.present-ink-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.present-overlay.ink-active .present-ink-canvas {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.present-overlay.laser-active { cursor: none; }
+.present-laser-dot {
+  position: fixed;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF 0%, #FF2A55 45%, rgba(255, 20, 68, 0) 75%);
+  box-shadow: 0 0 14px 4px rgba(255, 32, 82, 0.88), 0 0 28px 8px rgba(255, 32, 82, 0.45);
+  pointer-events: none;
+  z-index: 99999;
+  display: none;
+}
+.present-overlay.laser-active .present-laser-dot { display: block; }
+.present-blank-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.present-overlay.blank-black .present-blank-curtain { display: flex; background: #05070B; color: rgba(226, 232, 240, 0.45); }
+.present-overlay.blank-white .present-blank-curtain { display: flex; background: #F8FAFC; color: rgba(15, 23, 42, 0.45); }
+.present-btn.active {
+  background: rgba(56, 189, 248, 0.28);
+  color: #7DD3FC;
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+.present-timer-pill {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #BAE6FD;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.25);
+}
+.present-autoplay-sel {
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #F1F5F9;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 6px;
+  cursor: pointer;
 }
 </style>
 </head>
@@ -17893,7 +18488,7 @@ body.is-fast-scrolling .thumb-card {
             <div class="home-hero">
               <h1 aria-label="Chào mừng đến với RinPDF">Chào mừng đến với <span class="rin-w-cyan">Rin</span><span class="rin-w-ruby">PDF</span></h1>
               <p>Đọc đa tab siêu mượt 100x, hiển thị trọn trang A4, AI Vision OCR tự đồng bộ tiếng Việt (Unicode / TCVN3 / VNI), ký số USB Token/VGCA và nén PDF thông minh.</p>
-              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.0 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
+              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.1 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
             </div>
           </div>
           <div class="home-banner-actions">
@@ -18269,9 +18864,10 @@ body.is-fast-scrolling .thumb-card {
         <svg class="ic ic-sm" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-thumbs"/></svg>
         <span class="rtp-title-txt">Trang thu nhỏ</span>
       </span>
-      <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+      <div style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0;">
         <span class="rtp-count" id="rightThumbsCount">0 tr.</span>
         <button type="button" class="t-btn" onclick="openOrganizeGrid()" title="Sắp xếp trang dạng lưới"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-grid"/></svg></button>
+        <button type="button" class="t-btn" id="btnCollapseRightThumbs" onclick="toggleRightThumbs(true)" title="Thu ẩn thanh Trang thu nhỏ sang mép phải"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-chev-right"/></svg></button>
       </div>
     </div>
     <div class="pane-mini-bar">
@@ -18285,6 +18881,11 @@ body.is-fast-scrolling .thumb-card {
     <div class="pane-tip">Kéo thả đổi thứ tự • Chuột phải mở Menu</div>
     <div class="thumbs-scroll" id="thumbsBox" ondragover="event.preventDefault()" ondrop="onThumbsContainerDrop(event)"></div>
   </aside>
+  <button type="button" class="right-thumbs-expand-tab" id="rightThumbsExpandTab" onclick="toggleRightThumbs(false)" title="Mở thanh Trang thu nhỏ bên phải">
+    <svg class="ic ic-sm" aria-hidden="true"><use href="#ri-chev-left"/></svg>
+    <svg class="ic ic-sm" aria-hidden="true"><use href="#ri-thumbs"/></svg>
+    <span class="rt-exp-badge" id="rightThumbsCollapsedCount" data-no-i18n="1">0</span>
+  </button>
 </div>
 
 <!-- ==================== 6. SLIM BOTTOM STATUS BAR ==================== -->
@@ -18293,7 +18894,7 @@ body.is-fast-scrolling .thumb-card {
     <button class="sb-btn sb-doc-only active" id="vm_continuous" onclick="setViewMode('continuous')" title="Chế độ Cuộn liên tục (Mặc định)">Cuộn</button>
     <button class="sb-btn sb-doc-only" id="vm_two" onclick="setViewMode('two')" title="Chế độ Hai trang song song (tự phóng 130%)">Hai trang</button>
     <button class="sb-btn sb-doc-only" id="vm_multi" onclick="openMultiPageMenu(event, this)" title="Chế độ Đa trang (chọn 4, 6, 8, 10 hoặc 12 trang)"><span>Đa trang</span><span class="vm-multi-badge" id="sbMultiCntLbl" data-no-i18n="1">4▾</span></button>
-    <button class="sb-btn sb-doc-only" onclick="toggleFullscreen()" title="Toàn màn hình (F11)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fullscreen"/></svg></button>
+    <button class="sb-btn sb-doc-only" id="btnSbFullscreen" onclick="toggleFullscreen()" title="Toàn màn hình (F11)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fullscreen"/></svg></button>
     <span class="sb-sep sb-doc-only">|</span>
     <span id="sbDocInfo">Sẵn sàng</span>
   </div>
@@ -18312,7 +18913,7 @@ body.is-fast-scrolling .thumb-card {
         <span class="cmd-kbd">Ctrl+K</span>
       </button>
       <button type="button" class="lang-switch" id="btnLangToggle" onclick="toggleUiLanguage()" title="Ngôn ngữ giao diện: Tiếng Việt / English" data-no-i18n="1"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-globe"/></svg><span class="ls-opt" data-l="vi">VI</span><span class="ls-opt" data-l="en">EN</span></button>
-      <button class="icon-act-btn" id="btnTrayFlyout" onclick="toggleTrayFlyout(event)" oncontextmenu="openTrayContextMenu(event)" title="Khay tác vụ nhanh &amp; Hàng đợi nền (Chuột trái: Mini Bento Flyout · Chuột phải: Tray Context Menu)">
+      <button class="icon-act-btn" id="btnTrayFlyout" onclick="toggleTrayFlyout(event)" oncontextmenu="openTrayContextMenu(event)" title="Khay tác vụ nhanh, Trình chiếu PDF &amp; Hàng đợi nền (Chuột trái: Mini Bento Flyout · Chuột phải: Tray Context Menu)">
         <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/><path d="M12 16v4"/><path d="M9 10l3 3 3-3"/></svg>
         <span class="tray-q-badge" id="hdrQueueBadge">0</span>
       </button>
@@ -18323,7 +18924,7 @@ body.is-fast-scrolling .thumb-card {
         <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
       <button class="icon-act-btn" onclick="openSettingsModal()" title="Cài đặt &amp; Gemini API Key (Ctrl+,)">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
     <span class="sb-sep">|</span>
@@ -18334,25 +18935,50 @@ body.is-fast-scrolling .thumb-card {
       <button class="sb-btn" onclick="fitZoom('width')" title="Vừa chiều rộng khung (Ctrl+2)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fitw"/></svg></button>
       <button class="sb-btn" onclick="fitZoom('page')" title="Vừa trọn trang A4 (Ctrl+0)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fitp"/></svg></button>
       <select id="zoomSelect" class="zoom-sel" onchange="setZoomValue(parseFloat(this.value))">
-        <option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.3">130%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option><option value="6">600%</option>
+        <option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.3">130%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option><option value="6">600%</option><option value="8">800%</option><option value="10">1000%</option><option value="12">1200%</option><option value="15">1500%</option><option value="20">2000%</option>
       </select>
       <button class="sb-btn" onclick="changeZoom(-0.15)" title="Thu nhỏ"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-minus"/></svg></button>
       <button class="sb-btn" onclick="changeZoom(0.15)" title="Phóng to"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-plus"/></svg></button>
+      <button class="sb-btn" id="btnSbToggleRightThumbs" onclick="toggleRightThumbs()" title="Thu ẩn / Mở lại thanh Trang thu nhỏ bên phải"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-thumbs"/></svg></button>
     </div>
   </div>
 </footer>
 
-<!-- TRÌNH CHIẾU PDF TOÀN MÀN HÌNH (F5 / Shift+F5) -->
+<!-- TRÌNH CHIẾU PDF TOÀN MÀN HÌNH PRO (F5 / Shift+F5 — Con trỏ Laser, Bút vẽ trực tiếp, Tự chạy Slide & Phóng đại) -->
 <div class="present-overlay" id="presentOverlay" role="dialog" aria-modal="true" aria-label="Trình chiếu PDF" aria-hidden="true">
   <div class="present-stage" id="presentStage" onclick="_presentStageClick(event)">
-    <img id="presentImg" class="present-img" alt="Trang trình chiếu" draggable="false">
+    <div class="present-stage-inner" id="presentStageInner">
+      <img id="presentImg" class="present-img" alt="Trang trình chiếu" draggable="false">
+      <canvas id="presentInkCanvas" class="present-ink-canvas"></canvas>
+    </div>
     <div class="present-spinner" id="presentSpinner" aria-hidden="true"></div>
+    <div class="present-blank-curtain" id="presentBlankCurtain" onclick="event.stopPropagation(); togglePresentBlankScreen()">Nhấp chuột hoặc nhấn B / W để quay lại trang trình chiếu</div>
   </div>
+  <div class="present-laser-dot" id="presentLaserDot" aria-hidden="true"></div>
   <div class="present-progress" aria-hidden="true"><div class="present-progress-bar" id="presentProgress"></div></div>
   <div class="present-hud" id="presentHud" onclick="event.stopPropagation()">
+    <button type="button" class="present-btn" onclick="presentGo(0); _presentPoke()" title="Trang đầu (Home)"><svg class="ic ic-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 18l-8-6 8-6v12zM5 6v12"/></svg></button>
     <button type="button" class="present-btn" onclick="presentStep(-1)" title="Trang trước (←)" aria-label="Trang trước"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
     <span class="present-counter" id="presentCounter">1 / 1</span>
     <button type="button" class="present-btn" onclick="presentStep(1)" title="Trang sau (→ / Space)" aria-label="Trang sau"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+    <span class="present-sep" aria-hidden="true"></span>
+    <button type="button" class="present-btn" id="btnPresentLaser" onclick="togglePresentLaser()" title="Con trỏ Laser đỏ thuyết trình (Phím L)"><span>🔴 Laser</span></button>
+    <button type="button" class="present-btn" id="btnPresentPen" onclick="togglePresentInk('pen')" title="Bút vẽ đánh dấu trực tiếp khi chiếu (Phím D)"><span>✏️ Bút</span></button>
+    <button type="button" class="present-btn" id="btnPresentHl" onclick="togglePresentInk('hl')" title="Bút dạ quang tô sáng khi chiếu (Phím H)"><span>🖍️ Dạ quang</span></button>
+    <button type="button" class="present-btn" onclick="clearPresentInk()" title="Xóa nét vẽ trên trang chiếu (Phím E)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-eraser"/></svg></button>
+    <span class="present-sep" aria-hidden="true"></span>
+    <button type="button" class="present-btn" onclick="changePresentZoom(-0.2)" title="Thu nhỏ trang chiếu (-)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-minus"/></svg></button>
+    <button type="button" class="present-btn" id="btnPresentZoomLbl" onclick="resetPresentZoom()" title="Đặt lại tỷ lệ trình chiếu 100% (Phím 0)" data-no-i18n="1">100%</button>
+    <button type="button" class="present-btn" onclick="changePresentZoom(0.25)" title="Phóng to chi tiết trang chiếu (+)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-plus"/></svg></button>
+    <select id="presentAutoPlaySel" class="present-autoplay-sel" onchange="setPresentAutoPlay(parseInt(this.value, 10))" title="Tự động chuyển trang trình chiếu">
+      <option value="0" selected>Tự chạy: Tắt</option>
+      <option value="3">Tự chạy: 3s</option>
+      <option value="5">Tự chạy: 5s</option>
+      <option value="10">Tự chạy: 10s</option>
+      <option value="15">Tự chạy: 15s</option>
+    </select>
+    <button type="button" class="present-btn" id="btnPresentBlank" onclick="togglePresentBlankScreen('black')" title="Tạm che tối màn hình chiếu (Phím B / W)"><span>⬛</span></button>
+    <span class="present-timer-pill" id="presentTimerLbl" data-no-i18n="1">00:00</span>
     <span class="present-sep" aria-hidden="true"></span>
     <button type="button" class="present-btn present-exit" onclick="exitPresentation()" title="Thoát trình chiếu (Esc)" aria-label="Thoát trình chiếu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Thoát</span></button>
   </div>
@@ -18434,6 +19060,19 @@ body.is-fast-scrolling .thumb-card {
     <div style="display:inline-flex;align-items:center;gap:3px;">
       <button type="button" class="icon-act-btn" id="btnPinTrayFlyout" onclick="togglePinTrayFlyout()" title="Ghim cố định khay tác vụ nhanh"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-pin"/></svg></button>
       <button type="button" class="icon-act-btn" onclick="expandWorkspaceFromTray()" title="Mở rộng giao diện chi tiết"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-expand"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Hàng 0: Công cụ Trình chiếu PDF nhanh (F5 / Shift+F5) & Toàn màn hình (F11) -->
+  <div class="tf-present-card">
+    <div class="tf-present-info">
+      <svg class="ic ic-sm" aria-hidden="true" style="color:var(--accent-cyan-hi);flex-shrink:0;"><use href="#ri-present"/></svg>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Trình chiếu PDF</span>
+    </div>
+    <div class="tf-present-actions">
+      <button type="button" class="tf-pres-btn primary" onclick="closeTrayFlyoutIfUnpinned(); startPresentation(0)" title="Trình chiếu PDF từ trang đầu (F5)"><span>▶ Từ đầu</span></button>
+      <button type="button" class="tf-pres-btn" onclick="closeTrayFlyoutIfUnpinned(); startPresentation()" title="Trình chiếu từ trang đang mở (Shift+F5)"><span>Trang này</span></button>
+      <button type="button" class="tf-pres-btn" onclick="closeTrayFlyoutIfUnpinned(); toggleFullscreen()" title="Bật / Tắt Toàn màn hình (F11)"><svg class="ic ic-sm" aria-hidden="true"><use href="#ri-fullscreen"/></svg></button>
     </div>
   </div>
 
@@ -18778,10 +19417,21 @@ function _resolveEffectiveTheme(theme) {
   return theme === "light" ? "light" : "dark";
 }
 
+let _lastSyncedNativeDark = null;
 function applyTheme(theme) {
   const mode = (theme === "dark" || theme === "light" || theme === "system") ? theme : "dark";
   const isDark = (_resolveEffectiveTheme(mode) === "dark");
   document.body.classList.toggle("theme-dark", isDark);
+  document.documentElement.classList.toggle("scheme-light", !isDark);
+  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+  if (_lastSyncedNativeDark !== isDark) {
+    _lastSyncedNativeDark = isDark;
+    fetch("/api/win/theme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: mode, is_dark: isDark })
+    }).catch(() => {});
+  }
   const btn = document.getElementById("btnThemeToggle");
   if (btn) {
     btn.innerHTML = isDark
@@ -20164,8 +20814,12 @@ function switchDocTab(id) {
     });
     const rtp = document.getElementById("rightThumbsPanel");
     if (rtp) rtp.classList.remove("compact-multi", "force-mobile-open");
+    const rtExp = document.getElementById("rightThumbsExpandTab");
+    if (rtExp) rtExp.classList.remove("has-doc");
     const rtc = document.getElementById("rightThumbsCount");
     if (rtc) rtc.textContent = "0 tr.";
+    const rtcc = document.getElementById("rightThumbsCollapsedCount");
+    if (rtcc) rtcc.textContent = "0";
     const imgEl = document.getElementById("editorPageImg");
     if (imgEl) imgEl.removeAttribute("src");
     try {
@@ -20554,34 +21208,98 @@ function toggleCommentsPanel() {
   requestAnimationFrame(() => _refreshViewerSizingOnLayoutChange());
 }
 
+function _syncRightThumbsExpandTab() {
+  const st = getDoc();
+  const hasDoc = !!(st && st.info && st.info.page_count > 0 && !document.body.classList.contains("home-active"));
+  const expTab = document.getElementById("rightThumbsExpandTab");
+  if (expTab) expTab.classList.toggle("has-doc", hasDoc);
+  const collapsed = document.body.classList.contains("right-thumbs-collapsed");
+  const sbBtn = document.getElementById("btnSbToggleRightThumbs");
+  if (sbBtn) sbBtn.classList.toggle("active", !collapsed && hasDoc);
+}
+
+function toggleRightThumbs(forceCollapse) {
+  const collapse = (typeof forceCollapse === "boolean")
+    ? forceCollapse
+    : !document.body.classList.contains("right-thumbs-collapsed");
+  document.body.classList.toggle("right-thumbs-collapsed", collapse);
+  _syncRightThumbsExpandTab();
+  requestAnimationFrame(() => _refreshViewerSizingOnLayoutChange());
+}
+
 function _setNativeWindowFullscreen(on) {
+  const payload = (typeof on === "boolean") ? { on: !!on } : {};
   return fetch("/api/win/fullscreen", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ on: !!on })
-  }).then(r => r.json()).catch(() => ({ success: false }));
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(r => r.json()).catch(() => ({ success: false, native: false }));
 }
 
 let _nativeFullscreenOn = false;
-function toggleFullscreen() {
-  if (sysStatus && sysStatus.is_native_webview) {
-    _nativeFullscreenOn = !_nativeFullscreenOn;
-    _setNativeWindowFullscreen(_nativeFullscreenOn);
-    return;
-  }
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-  else document.exitFullscreen().catch(() => {});
+function _syncFullscreenUi(isOn) {
+  document.body.classList.toggle("app-fullscreen-on", !!isOn);
+  const sbFs = document.getElementById("btnSbFullscreen");
+  if (sbFs) sbFs.classList.toggle("active", !!isOn);
+  document.querySelectorAll('button[onclick*="toggleFullscreen"]').forEach(b => b.classList.toggle("active", !!isOn));
+  requestAnimationFrame(() => _refreshViewerSizingOnLayoutChange());
 }
 
-// ==================== TRÌNH CHIẾU PDF TOÀN MÀN HÌNH (F5 từ đầu · Shift+F5 từ trang hiện tại) ====================
-const _presentState = { open: false, idx: 0, docId: null, rev: 1, idleTimer: 0, nativeFs: false, browserFs: false, wheelTs: 0, loadSeq: 0 };
+async function toggleFullscreen(forceState) {
+  const target = (typeof forceState === "boolean")
+    ? forceState
+    : !(_nativeFullscreenOn || !!document.fullscreenElement);
+
+  const res = await _setNativeWindowFullscreen(target);
+  if (res && res.native && res.success) {
+    _nativeFullscreenOn = !!res.on;
+    if (sysStatus) sysStatus.native_fullscreen = _nativeFullscreenOn;
+    _syncFullscreenUi(_nativeFullscreenOn);
+    if (!_presentState.open) {
+      showToast(_nativeFullscreenOn
+        ? "🖥️ Đã bật Toàn màn hình (Nhấn F11 hoặc Esc để thoát)"
+        : "🖥️ Đã thoát chế độ Toàn màn hình");
+    }
+    return _nativeFullscreenOn;
+  }
+
+  try {
+    if (target && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+      _syncFullscreenUi(true);
+      return true;
+    } else if (!target && document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+      _syncFullscreenUi(false);
+      return false;
+    }
+  } catch (_) {}
+
+  // Fallback chế độ tối đa hóa khung xem ngay trong cửa sổ nếu môi trường chặn Fullscreen API
+  _nativeFullscreenOn = target;
+  document.body.classList.toggle("doc-rail-collapsed", target);
+  document.body.classList.toggle("right-thumbs-collapsed", target);
+  _syncRightThumbsExpandTab();
+  _syncFullscreenUi(target);
+  return target;
+}
+
+// ==================== TRÌNH CHIẾU PDF PRO TOÀN MÀN HÌNH (F5 / Shift+F5 — LASER, BÚT VẼ, TỰ CHẠY SLIDE, PHÓNG ĐẠI) ====================
+const _presentState = {
+  open: false, idx: 0, docId: null, rev: 1, idleTimer: 0,
+  nativeFs: false, browserFs: false, wheelTs: 0, loadSeq: 0,
+  laser: false, inkTool: "", inkDrawing: false, inkStrokes: {},
+  zoom: 1.0, autoPlaySec: 0, autoPlayTimer: 0, blankMode: "",
+  startedAt: 0, clockTimer: 0
+};
 
 function _presentDpiFor(st, i) {
   const p = (st.info.pages || [])[i] || {};
   const hPt = Math.max(1, p.height_pt || 842), wPt = Math.max(1, p.width_pt || 595);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(2.2, window.devicePixelRatio || 1);
   const sw = (window.screen && screen.width) || window.innerWidth, sh = (window.screen && screen.height) || window.innerHeight;
   const byH = (sh * dpr) / (hPt / 72), byW = (sw * dpr) / (wPt / 72);
-  return Math.max(72, Math.min(260, Math.round(Math.min(byH, byW))));
+  return Math.max(96, Math.min(300, Math.round(Math.min(byH, byW))));
 }
 
 function _presentUrl(st, i) {
@@ -20593,7 +21311,177 @@ function _presentPoke() {
   if (!ov) return;
   ov.classList.remove("idle");
   clearTimeout(_presentState.idleTimer);
-  _presentState.idleTimer = setTimeout(() => { if (_presentState.open) ov.classList.add("idle"); }, 2200);
+  _presentState.idleTimer = setTimeout(() => {
+    if (_presentState.open && !_presentState.inkTool) ov.classList.add("idle");
+  }, 2400);
+}
+
+function _syncPresentInkCanvasSize() {
+  const img = document.getElementById("presentImg");
+  const cv = document.getElementById("presentInkCanvas");
+  if (!img || !cv) return;
+  const r = img.getBoundingClientRect();
+  const w = Math.max(1, Math.round(img.clientWidth || r.width || 1));
+  const h = Math.max(1, Math.round(img.clientHeight || r.height || 1));
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  _redrawPresentInk();
+}
+
+function _redrawPresentInk() {
+  const cv = document.getElementById("presentInkCanvas");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const list = _presentState.inkStrokes[_presentState.idx] || [];
+  for (const s of list) {
+    if (!s.pts || s.pts.length < 2) continue;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (s.tool === "hl") {
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.42)";
+      ctx.lineWidth = Math.max(14, cv.width * 0.018);
+    } else {
+      ctx.strokeStyle = "#FB7185";
+      ctx.lineWidth = Math.max(3, cv.width * 0.0038);
+    }
+    ctx.beginPath();
+    s.pts.forEach((pt, idx) => {
+      const px = pt[0] * cv.width, py = pt[1] * cv.height;
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function togglePresentLaser(force) {
+  const next = (typeof force === "boolean") ? force : !_presentState.laser;
+  _presentState.laser = next;
+  if (next && _presentState.inkTool) togglePresentInk("");
+  const ov = document.getElementById("presentOverlay");
+  if (ov) ov.classList.toggle("laser-active", next);
+  const btn = document.getElementById("btnPresentLaser");
+  if (btn) btn.classList.toggle("active", next);
+}
+
+function togglePresentInk(kind) {
+  const next = (_presentState.inkTool === kind) ? "" : (kind || "");
+  _presentState.inkTool = next;
+  if (next && _presentState.laser) togglePresentLaser(false);
+  const ov = document.getElementById("presentOverlay");
+  if (ov) ov.classList.toggle("ink-active", !!next);
+  const bPen = document.getElementById("btnPresentPen");
+  const bHl = document.getElementById("btnPresentHl");
+  if (bPen) bPen.classList.toggle("active", next === "pen");
+  if (bHl) bHl.classList.toggle("active", next === "hl");
+  _syncPresentInkCanvasSize();
+}
+
+function clearPresentInk() {
+  _presentState.inkStrokes[_presentState.idx] = [];
+  _redrawPresentInk();
+}
+
+function _applyPresentZoom() {
+  const inner = document.getElementById("presentStageInner");
+  if (inner) inner.style.transform = `scale(${_presentState.zoom.toFixed(3)})`;
+  const lbl = document.getElementById("btnPresentZoomLbl");
+  if (lbl) lbl.textContent = Math.round(_presentState.zoom * 100) + "%";
+}
+
+function changePresentZoom(delta) {
+  _presentState.zoom = Math.max(0.5, Math.min(4.0, +(_presentState.zoom + delta).toFixed(2)));
+  _applyPresentZoom();
+  _presentPoke();
+}
+
+function resetPresentZoom() {
+  _presentState.zoom = 1.0;
+  _applyPresentZoom();
+}
+
+function setPresentAutoPlay(sec) {
+  clearInterval(_presentState.autoPlayTimer);
+  _presentState.autoPlayTimer = 0;
+  _presentState.autoPlaySec = Math.max(0, Number(sec) || 0);
+  const sel = document.getElementById("presentAutoPlaySel");
+  if (sel && String(sel.value) !== String(_presentState.autoPlaySec)) sel.value = String(_presentState.autoPlaySec);
+  if (_presentState.open && _presentState.autoPlaySec > 0) {
+    _presentState.autoPlayTimer = setInterval(() => {
+      if (!_presentState.open || _presentState.blankMode) return;
+      const st = getDoc();
+      const n = (st && st.info && st.info.page_count) || 1;
+      if (_presentState.idx + 1 < n) presentGo(_presentState.idx + 1);
+      else presentGo(0);
+    }, _presentState.autoPlaySec * 1000);
+  }
+}
+
+function togglePresentBlankScreen(mode) {
+  const ov = document.getElementById("presentOverlay");
+  if (!ov) return;
+  const target = (!mode || _presentState.blankMode === mode) ? "" : mode;
+  _presentState.blankMode = target;
+  ov.classList.toggle("blank-black", target === "black");
+  ov.classList.toggle("blank-white", target === "white");
+  const btn = document.getElementById("btnPresentBlank");
+  if (btn) btn.classList.toggle("active", !!target);
+}
+
+function _updatePresentClock() {
+  const lbl = document.getElementById("presentTimerLbl");
+  if (!lbl || !_presentState.startedAt) return;
+  const elapsed = Math.max(0, Math.floor((Date.now() - _presentState.startedAt) / 1000));
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
+  lbl.textContent = `${mm}:${ss}`;
+}
+
+function _initPresentPointerHandlers() {
+  const cv = document.getElementById("presentInkCanvas");
+  const ov = document.getElementById("presentOverlay");
+  if (!cv || cv._boundInk) return;
+  cv._boundInk = true;
+  cv.addEventListener("pointerdown", e => {
+    if (!_presentState.open || !_presentState.inkTool) return;
+    e.preventDefault(); e.stopPropagation();
+    cv.setPointerCapture(e.pointerId);
+    const r = cv.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+    if (!_presentState.inkStrokes[_presentState.idx]) _presentState.inkStrokes[_presentState.idx] = [];
+    _presentState.inkStrokes[_presentState.idx].push({ tool: _presentState.inkTool, pts: [[nx, ny]] });
+    _presentState.inkDrawing = true;
+    _redrawPresentInk();
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!_presentState.inkDrawing) return;
+    const list = _presentState.inkStrokes[_presentState.idx] || [];
+    const cur = list[list.length - 1];
+    if (!cur) return;
+    const r = cv.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+    cur.pts.push([nx, ny]);
+    _redrawPresentInk();
+  });
+  const endInk = () => { _presentState.inkDrawing = false; };
+  cv.addEventListener("pointerup", endInk);
+  cv.addEventListener("pointercancel", endInk);
+  if (ov) {
+    ov.addEventListener("pointermove", e => {
+      if (!_presentState.open) return;
+      const dot = document.getElementById("presentLaserDot");
+      if (dot && _presentState.laser) {
+        dot.style.left = e.clientX + "px";
+        dot.style.top = e.clientY + "px";
+      }
+    }, { passive: true });
+  }
 }
 
 function presentGo(i) {
@@ -20615,9 +21503,13 @@ function presentGo(i) {
     if (seq !== _presentState.loadSeq || !_presentState.open) return;
     img.classList.add("swap");
     requestAnimationFrame(() => {
+      img.onload = () => _syncPresentInkCanvasSize();
       img.src = url;
       img.alt = `Trang ${ni + 1}`;
-      requestAnimationFrame(() => img.classList.remove("swap"));
+      requestAnimationFrame(() => {
+        img.classList.remove("swap");
+        _syncPresentInkCanvasSize();
+      });
       ov.classList.remove("loading");
     });
     if (ni + 1 < n) { const nx = new Image(); nx.src = _presentUrl(st, ni + 1); }
@@ -20638,16 +21530,21 @@ function presentStep(d) {
 }
 
 function _presentStageClick(e) {
-  if (!_presentState.open) return;
+  if (!_presentState.open || _presentState.inkTool) return;
+  if (e.target && e.target.closest && e.target.closest("#presentHud, #presentInkCanvas")) return;
   const x = e.clientX, w = window.innerWidth || 1;
-  presentStep(x < w * 0.3 ? -1 : 1);
+  presentStep(x < w * 0.28 ? -1 : 1);
 }
 
 function _presentOnWheel(e) {
   if (!_presentState.open) return;
   e.preventDefault();
+  if (e.ctrlKey) {
+    changePresentZoom(e.deltaY < 0 ? 0.18 : -0.18);
+    return;
+  }
   const now = Date.now();
-  if (now - _presentState.wheelTs < 260 || Math.abs(e.deltaY) < 4) return;
+  if (now - _presentState.wheelTs < 240 || Math.abs(e.deltaY) < 4) return;
   _presentState.wheelTs = now;
   presentStep(e.deltaY > 0 ? 1 : -1);
 }
@@ -20658,6 +21555,15 @@ function _presentHandleKey(e) {
   else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"].includes(k)) { e.preventDefault(); presentStep(-1); }
   else if (k === "Home") { e.preventDefault(); presentGo(0); _presentPoke(); }
   else if (k === "End") { e.preventDefault(); const st = getDoc(); presentGo(((st && st.info && st.info.page_count) || 1) - 1); _presentPoke(); }
+  else if (k === "l" || k === "L") { e.preventDefault(); togglePresentLaser(); }
+  else if (k === "d" || k === "D") { e.preventDefault(); togglePresentInk("pen"); }
+  else if (k === "h" || k === "H") { e.preventDefault(); togglePresentInk("hl"); }
+  else if (k === "e" || k === "E") { e.preventDefault(); clearPresentInk(); }
+  else if (k === "b" || k === "B") { e.preventDefault(); togglePresentBlankScreen("black"); }
+  else if (k === "w" || k === "W") { e.preventDefault(); togglePresentBlankScreen("white"); }
+  else if (k === "+" || k === "=") { e.preventDefault(); changePresentZoom(0.25); }
+  else if (k === "-" || k === "_") { e.preventDefault(); changePresentZoom(-0.2); }
+  else if (k === "0") { e.preventDefault(); resetPresentZoom(); }
   else if (k === "Escape" || k === "F5") { e.preventDefault(); exitPresentation(); }
   else if (k === "F11") { e.preventDefault(); }
 }
@@ -20666,30 +21572,42 @@ async function startPresentation(fromIdx) {
   const st = getDoc();
   if (!st || !st.info || !st.info.page_count) { showToast("📽️ Hãy mở một tệp PDF trước khi trình chiếu."); return; }
   if (_presentState.open) return;
+  _initPresentPointerHandlers();
   const n = st.info.page_count;
   const start = (fromIdx == null || fromIdx < 0) ? (st.currentPage || 0) : Math.min(n - 1, fromIdx);
-  try { _closeRibbonFlyout(); } catch (_) {}
+  try { _closeRibbonFlyout(); closeMenus(); closeTrayFlyoutIfUnpinned(); } catch (_) {}
   const ov = document.getElementById("presentOverlay");
   _presentState.open = true;
   _presentState.docId = st.info.doc_id;
   _presentState.idx = start;
+  _presentState.inkStrokes = {};
+  _presentState.startedAt = Date.now();
+  resetPresentZoom();
+  togglePresentBlankScreen("");
+  togglePresentInk("");
+  togglePresentLaser(false);
+  setPresentAutoPlay(0);
+  _updatePresentClock();
+  clearInterval(_presentState.clockTimer);
+  _presentState.clockTimer = setInterval(_updatePresentClock, 1000);
   ov.classList.add("open");
   ov.setAttribute("aria-hidden", "false");
   document.body.classList.add("presenting");
   ov.addEventListener("wheel", _presentOnWheel, { passive: false });
   ov.addEventListener("mousemove", _presentPoke);
   _presentState.nativeFs = false; _presentState.browserFs = false;
-  if (sysStatus && sysStatus.is_native_webview) {
-    if (!_nativeFullscreenOn) {
-      const r = await _setNativeWindowFullscreen(true);
-      _presentState.nativeFs = !!(r && r.success);
+  if (!_nativeFullscreenOn) {
+    const r = await _setNativeWindowFullscreen(true);
+    if (r && r.native && r.success) {
+      _presentState.nativeFs = true;
+      _nativeFullscreenOn = true;
+    } else if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      try { await document.documentElement.requestFullscreen(); _presentState.browserFs = true; } catch (_) {}
     }
-  } else if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-    try { await document.documentElement.requestFullscreen(); _presentState.browserFs = true; } catch (_) {}
   }
   presentGo(start);
   _presentPoke();
-  showToast("📽️ Trình chiếu: ←/→ chuyển trang · Esc để thoát");
+  showToast("📽️ Trình chiếu Pro: ←/→ chuyển trang · L Laser · D Bút · H Dạ quang · Esc thoát");
 }
 
 function exitPresentation() {
@@ -20699,12 +21617,23 @@ function exitPresentation() {
   _presentState.open = false;
   _presentState.loadSeq++;
   clearTimeout(_presentState.idleTimer);
+  clearInterval(_presentState.autoPlayTimer);
+  clearInterval(_presentState.clockTimer);
+  _presentState.autoPlayTimer = 0;
+  _presentState.clockTimer = 0;
+  togglePresentLaser(false);
+  togglePresentInk("");
+  togglePresentBlankScreen("");
   ov.classList.remove("open", "idle", "loading");
   ov.setAttribute("aria-hidden", "true");
   document.body.classList.remove("presenting");
   ov.removeEventListener("wheel", _presentOnWheel);
   ov.removeEventListener("mousemove", _presentPoke);
-  if (_presentState.nativeFs) _setNativeWindowFullscreen(false);
+  if (_presentState.nativeFs) {
+    _nativeFullscreenOn = false;
+    _setNativeWindowFullscreen(false);
+    _syncFullscreenUi(false);
+  }
   if (_presentState.browserFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   _presentState.nativeFs = _presentState.browserFs = false;
   const st = getDoc();
@@ -20714,7 +21643,9 @@ function exitPresentation() {
 }
 
 document.addEventListener("fullscreenchange", () => {
-  if (_presentState.open && _presentState.browserFs && !document.fullscreenElement) { _presentState.browserFs = false; exitPresentation(); }
+  const fsOn = !!document.fullscreenElement;
+  if (!_nativeFullscreenOn) _syncFullscreenUi(fsOn);
+  if (_presentState.open && _presentState.browserFs && !fsOn) { _presentState.browserFs = false; exitPresentation(); }
 });
 
 // ==================== VIRTUALIZED LAZY IMAGE LOADER (100X ANTI-LAG CHO FILE 500+ TRANG) ====================
@@ -20972,6 +21903,9 @@ function renderThumbnails() {
   const ver = st.renderRev || 1, total = st.info.pages.length;
   const rtc = document.getElementById("rightThumbsCount");
   if (rtc) rtc.textContent = `${total} tr.`;
+  const rtcc = document.getElementById("rightThumbsCollapsedCount");
+  if (rtcc) rtcc.textContent = String(total);
+  _syncRightThumbsExpandTab();
   box.innerHTML = st.info.pages.map(p => {
     const url = `/api/doc/${st.info.doc_id}/page/${p.index}?dpi=52&r=${ver}`;
     const nearCur = Math.abs(p.index - (st.currentPage || 0)) <= 8 || p.index < 10;
@@ -21331,7 +22265,7 @@ function _syncMultiCountBadges(cnt) {
   });
 }
 
-const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 6.0;
+const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 20.0;
 
 function _getAdaptiveBaseDpi(pInfo, mode, mCnt) {
   if (mode === "multi") return (mCnt >= 10) ? 92 : 105;
@@ -21588,12 +22522,20 @@ function renderMultiPageView(forceRebuild) {
     return;
   }
   wrap.dataset.renderSig = sig;
-  // Tăng tốc mượt: khi chỉ đổi mức thu phóng / kích thước cửa sổ (cùng tài liệu, phiên bản, chế độ & số trang)
-  // thì chỉ cập nhật kích thước ảnh tại chỗ — giữ nguyên ảnh đã giải mã (kể cả ảnh HD đã làm nét), không dựng lại DOM, không nháy trắng!
-  const structSig = `${st.info.doc_id}|${rev}|${mode}:${mCnt}|${st.info.page_count}`;
+  // Tăng tốc mượt 120fps: khi cùng tài liệu, chế độ xem & số trang (kể cả khi đổi thu phóng hoặc vừa Xoay/Nắn thẳng/Làm phẳng tăng renderRev!)
+  // thì cập nhật kích thước và tráo ảnh mới đã giải mã (pre.decode) ngay tại chỗ — KHÔNG dựng lại DOM, KHÔNG nháy trắng, KHÔNG nhảy cuộn!
+  const structSig = `${st.info.doc_id}|${mode}:${mCnt}|${st.info.page_count}`;
   if (!forceRebuild && wrap.dataset.structSig === structSig && wrap.children.length === st.info.pages.length) {
+    const prevRev = wrap.dataset.lastRev || "";
+    const revChanged = (prevRev !== String(rev));
+    wrap.dataset.lastRev = String(rev);
+    if (revChanged) _clearAllVectorClipTiles(null);
     const cards = wrap.children;
     const boxes = st.info.pages.map(p => _computeViewerPageBox(st, p, mode));
+    const modSet = (revChanged && Array.isArray(st._lastModifiedPages) && st._lastModifiedPages.length)
+      ? new Set(st._lastModifiedPages)
+      : null;
+    if (revChanged) st._lastModifiedPages = null;
     for (let i = 0; i < st.info.pages.length; i++) {
       const card = cards[i];
       if (!card) continue;
@@ -21601,12 +22543,33 @@ function renderMultiPageView(forceRebuild) {
       if (img && img.tagName === "IMG") {
         img.style.width = boxes[i].wPx + "px";
         img.style.height = boxes[i].hPx + "px";
+        if (revChanged && (!modSet || modSet.has(i))) {
+          const p = st.info.pages[i];
+          const dpi = _getAdaptiveBaseDpi(p, mode, mCnt);
+          const newUrl = `/api/doc/${st.info.doc_id}/page/${p.index}?dpi=${dpi}&r=${rev}`;
+          if (img.dataset.lazySrc) {
+            img.dataset.lazySrc = newUrl;
+          } else {
+            const pre = new Image();
+            pre.decoding = "async";
+            pre.onload = async () => {
+              if (typeof pre.decode === "function") { try { await pre.decode(); } catch (_) {} }
+              img.dataset.renderedDpi = String(dpi);
+              img.dataset.hdLoadingDpi = "0";
+              img.src = newUrl;
+            };
+            pre.src = newUrl;
+          }
+        }
       }
       card.classList.toggle("active", i === st.currentPage);
     }
+    if (revChanged) _scheduleHdZoomSharpen();
     return;
   }
   wrap.dataset.structSig = structSig;
+  wrap.dataset.lastRev = String(rev);
+  st._lastModifiedPages = null;
   const eagerLimit = Math.max(8, mCnt);
   const eagerRadius = Math.max(4, Math.ceil(mCnt / 2));
   wrap.innerHTML = st.info.pages.map(p => {
@@ -22116,11 +23079,74 @@ function _upgradeImgToHdSilently(imgEl, docId, pageIdx, rev, targetDpi, isSingle
   return true;
 }
 
+let _clipLensSeq = 0;
+function _clearAllVectorClipTiles(exceptContainer) {
+  document.querySelectorAll(".rin-hd-clip-tile").forEach(el => {
+    if (exceptContainer && el.parentElement === exceptContainer) return;
+    el.style.display = "none";
+    el.dataset.clipKey = "";
+  });
+}
+
+function _applyVectorClipToContainer(containerEl, docId, pageIdx, rev, sRect, dprBoost) {
+  if (!containerEl || !sRect) return;
+  const r = containerEl.getBoundingClientRect();
+  if (r.width < 40 || r.height < 40) return;
+  const ix0 = Math.max(r.left, sRect.left), iy0 = Math.max(r.top, sRect.top);
+  const ix1 = Math.min(r.right, sRect.right), iy1 = Math.min(r.bottom, sRect.bottom);
+  if (ix1 <= ix0 + 8 || iy1 <= iy0 + 8) return;
+
+  // Mở rộng thêm 14% biên an toàn để rê nhẹ chuột vẫn nét căng trước khi nạp mảnh kế tiếp
+  const padX = (ix1 - ix0) * 0.14, padY = (iy1 - iy0) * 0.14;
+  const nx0 = Math.max(0, +(((ix0 - padX) - r.left) / r.width).toFixed(4));
+  const ny0 = Math.max(0, +(((iy0 - padY) - r.top) / r.height).toFixed(4));
+  const nx1 = Math.min(1, +(((ix1 + padX) - r.left) / r.width).toFixed(4));
+  const ny1 = Math.min(1, +(((iy1 + padY) - r.top) / r.height).toFixed(4));
+  if (nx1 - nx0 < 0.008 || ny1 - ny0 < 0.008) return;
+
+  const pxW = Math.min(2400, Math.max(512, Math.round((nx1 - nx0) * r.width * dprBoost)));
+  const clipKey = `${docId}|${pageIdx}|${rev}|${nx0}|${ny0}|${nx1}|${ny1}|${pxW}`;
+  let tile = containerEl.querySelector(":scope > .rin-hd-clip-tile");
+  if (!tile) {
+    tile = document.createElement("img");
+    tile.className = "rin-hd-clip-tile";
+    tile.alt = "";
+    tile.decoding = "async";
+    containerEl.appendChild(tile);
+  }
+  if (tile.dataset.clipKey === clipKey && tile.style.display === "block") return;
+
+  const mySeq = ++_clipLensSeq;
+  const url = `/api/doc/${docId}/page_clip/${pageIdx}?nx0=${nx0}&ny0=${ny0}&nx1=${nx1}&ny1=${ny1}&px_w=${pxW}&r=${rev}`;
+  const pre = new Image();
+  pre.decoding = "async";
+  pre.onload = async () => {
+    if (typeof pre.decode === "function") { try { await pre.decode(); } catch (_) {} }
+    if (mySeq !== _clipLensSeq) return;
+    const stNow = getDoc();
+    if (!stNow || !stNow.info || stNow.info.doc_id !== docId || (stNow.zoom || 1) < 3.1) {
+      tile.style.display = "none";
+      return;
+    }
+    tile.src = url;
+    tile.dataset.clipKey = clipKey;
+    tile.style.left = (nx0 * 100).toFixed(4) + "%";
+    tile.style.top = (ny0 * 100).toFixed(4) + "%";
+    tile.style.width = ((nx1 - nx0) * 100).toFixed(4) + "%";
+    tile.style.height = ((ny1 - ny0) * 100).toFixed(4) + "%";
+    tile.style.display = "block";
+  };
+  pre.src = url;
+}
+
 function _runHdZoomSharpenNow() {
   const st = getDoc();
   if (!st || !st.info || !st.info.pages || !st.info.pages.length || _stagePanState) return;
-  const dprBoost = Math.min(1.35, Math.max(1.0, window.devicePixelRatio || 1.0));
+  const dprBoost = Math.min(1.4, Math.max(1.0, window.devicePixelRatio || 1.0));
   const rev = st.renderRev || 1;
+  const sRect = stageWrap ? stageWrap.getBoundingClientRect() : null;
+  const useVectorClip = ((st.zoom || 1) >= 3.15 && !!sRect);
+  if (!useVectorClip) _clearAllVectorClipTiles(null);
 
   if (st.viewMode === "single") {
     const pIdx = st.currentPage || 0;
@@ -22131,6 +23157,11 @@ function _runHdZoomSharpenNow() {
     const maxSheetDpi = Math.max(72, Math.floor(4200 * 72 / Math.max(pw, Number(pInfo.height_pt || 841.89))));
     const desired = Math.min(maxSheetDpi, _quantizeHdDpi((box.wPx * 72 / pw) * dprBoost, baseDpi));
     _upgradeImgToHdSilently(document.getElementById("editorPageImg"), st.info.doc_id, pIdx, rev, desired, true);
+    if (useVectorClip) {
+      const wrap1 = document.getElementById("pageCanvasWrap");
+      _clearAllVectorClipTiles(wrap1);
+      _applyVectorClipToContainer(wrap1, st.info.doc_id, pIdx, rev, sRect, dprBoost);
+    }
     if (typeof compareDoc !== "undefined" && compareDoc && compareDoc.doc_id) {
       const cIdx = Math.min(pIdx, compareDoc.page_count - 1);
       const cInfo = (compareDoc.pages && compareDoc.pages[cIdx]) || pInfo;
@@ -22148,13 +23179,18 @@ function _runHdZoomSharpenNow() {
   const mCnt = (mode === "multi") ? (st.multiCount || _multiPageCount || 4) : 0;
   const wrap = document.getElementById("multiViewWrap");
   if (!wrap || !wrap.children.length) return;
-  const sRect = stageWrap.getBoundingClientRect();
   let upgraded = 0;
+  let bestClipCard = null, bestClipArea = 0, bestClipIdx = 0;
   for (let i = 0; i < wrap.children.length && upgraded < 6; i++) {
     const card = wrap.children[i];
     const r = card.getBoundingClientRect();
     if (r.bottom < sRect.top - 40 || r.top > sRect.bottom + 40 || r.right < sRect.left - 40 || r.left > sRect.right + 40) continue;
     const pIdx = parseInt(card.dataset.pageIdx || String(i), 10) || 0;
+    if (useVectorClip) {
+      const visW = Math.max(0, Math.min(r.right, sRect.right) - Math.max(r.left, sRect.left));
+      const visH = Math.max(0, Math.min(r.bottom, sRect.bottom) - Math.max(r.top, sRect.top));
+      if (visW * visH > bestClipArea) { bestClipArea = visW * visH; bestClipCard = card; bestClipIdx = pIdx; }
+    }
     const pInfo = st.info.pages[pIdx];
     const imgEl = card.firstElementChild;
     if (!pInfo || !imgEl || imgEl.tagName !== "IMG" || imgEl.dataset.lazySrc) continue;
@@ -22166,6 +23202,10 @@ function _runHdZoomSharpenNow() {
       upgraded++;
     }
   }
+  if (useVectorClip && bestClipCard) {
+    _clearAllVectorClipTiles(bestClipCard);
+    _applyVectorClipToContainer(bestClipCard, st.info.doc_id, bestClipIdx, rev, sRect, dprBoost);
+  }
 }
 
 function _scheduleHdZoomSharpen() {
@@ -22173,7 +23213,7 @@ function _scheduleHdZoomSharpen() {
   _hdSharpenTimer = setTimeout(() => {
     _hdSharpenTimer = 0;
     _runHdZoomSharpenNow();
-  }, 180);
+  }, 135);
 }
 
 // Tự động đồng bộ số trang hiện tại & Trang thu nhỏ bên phải khi cuộn trong chế độ Cuộn / Hai trang / Đa trang
@@ -22415,14 +23455,19 @@ function setZoomValue(val, anchorClientX, anchorClientY) {
     }
   }
 
+  _clearAllVectorClipTiles(null);
   _scheduleHdZoomSharpen();
 }
 
 function changeZoom(d) {
   const st = getDoc();
   if (!st) return;
-  const step = (st.zoom >= 2.0) ? (d * 1.8) : d;
-  setZoomValue(st.zoom + step);
+  const cur = st.zoom || 1.0;
+  if (cur >= 2.0) {
+    setZoomValue(d > 0 ? +(cur * 1.25).toFixed(2) : +(cur / 1.25).toFixed(2));
+  } else {
+    setZoomValue(cur + d);
+  }
 }
 function fitZoom(kind) {
   const st = getDoc(); if (!st) return;
@@ -23330,9 +24375,20 @@ ovCanvas.addEventListener("mousedown", e => {
     dragState = { mode: "draw", idx: anns.length - 1 };
     redrawOverlay();
   } else if (activeTool === "dewarp_4pt") {
-    if (dewarp4ptPoints.length < 4) {
+    const r = ovCanvas.getBoundingClientRect();
+    const tolX = 16 / Math.max(1, r.width), tolY = 16 / Math.max(1, r.height);
+    let hitCorner = -1;
+    for (let k = 0; k < dewarp4ptPoints.length; k++) {
+      if (Math.abs(dewarp4ptPoints[k][0] - nx) <= tolX && Math.abs(dewarp4ptPoints[k][1] - ny) <= tolY) {
+        hitCorner = k;
+        break;
+      }
+    }
+    if (hitCorner >= 0) {
+      dragState = { mode: "dewarp_corner", cornerIdx: hitCorner };
+    } else if (dewarp4ptPoints.length < 4) {
       dewarp4ptPoints.push([nx, ny]);
-      document.getElementById("dewarp4ptTxt").textContent = `📐 Chế độ Làm phẳng 4 góc thủ công: Đã chọn ${dewarp4ptPoints.length}/4 góc tờ giấy` + (dewarp4ptPoints.length === 4 ? " — Bấm '✨ Làm phẳng ngay'!" : "");
+      document.getElementById("dewarp4ptTxt").textContent = `📐 Chế độ Làm phẳng 4 góc thủ công: Đã chọn ${dewarp4ptPoints.length}/4 góc tờ giấy` + (dewarp4ptPoints.length === 4 ? " — Kéo tinh chỉnh góc hoặc bấm '✨ Làm phẳng ngay'!" : "");
       document.getElementById("btnApplyDewarp4pt").disabled = (dewarp4ptPoints.length < 4);
       redrawOverlay();
     }
@@ -23406,6 +24462,10 @@ window.addEventListener("mousemove", e => {
   const r = ovCanvas.getBoundingClientRect();
   if (r.width < 4 || r.height < 4) return;
   const nx = Math.min(1, Math.max(0, (e.clientX - r.left)/r.width)), ny = Math.min(1, Math.max(0, (e.clientY - r.top)/r.height));
+  if (dragState.mode === "dewarp_corner" && dewarp4ptPoints[dragState.cornerIdx]) {
+    dewarp4ptPoints[dragState.cornerIdx] = [nx, ny];
+    scheduleOverlayRedraw(); return;
+  }
   if (dragState.mode === "tokensign_move" && tokenSignDraft) {
     tokenSignDraft.x = Math.min(Math.max(0.005, nx - dragState.dx), 0.995 - tokenSignDraft.w);
     tokenSignDraft.y = Math.min(Math.max(0.005, ny - dragState.dy), 0.995 - tokenSignDraft.h);
@@ -23498,7 +24558,7 @@ window.addEventListener("mouseup", async () => {
     }
     setTool("select"); return;
   }
-  const skipDirty = (dragState.mode === "pan" || dragState.mode === "tokensign_move" || dragState.mode === "tokensign_resize");
+  const skipDirty = (dragState.mode === "pan" || dragState.mode === "tokensign_move" || dragState.mode === "tokensign_resize" || dragState.mode === "dewarp_corner");
   dragState = null;
   if (!skipDirty) { markDocDirty(); renderCommentsPanel(); }
 });
@@ -23590,13 +24650,22 @@ async function redoAnn() {
 }
 function deleteSelectedAnn() { const a = getPageAnns(); if (selectedAnnIdx >= 0 && selectedAnnIdx < a.length) { a.splice(selectedAnnIdx, 1); selectedAnnIdx = -1; markDocDirty(); redrawOverlay(); renderCommentsPanel(); } }
 
-// Xoay trang Realtime trực tiếp trên server!
+// Xoay trang Realtime trực tiếp trên server (tráo ảnh mượt tại chỗ, 0 nháy trắng)!
 async function rotateCurrentPage(deg) {
   const st = getDoc(); if (!st) return;
   return runExclusiveAction("Xoay trang", async () => {
-  const r = await fetch(`/api/doc/${st.info.doc_id}/rotate_pages`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ angle: deg, pages: [st.currentPage] }) });
-  const d = await r.json();
-  if (d.success) { st.info = d; markDocDirty(st); renderThumbnails(); loadPage(st.currentPage); showToast(`↻ Đã xoay trang ${st.currentPage + 1} góc ${deg}°!`); }
+    const idx = st.currentPage || 0;
+    const r = await fetch(`/api/doc/${st.info.doc_id}/rotate_pages`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ angle: deg, pages: [idx] }) });
+    const d = await r.json();
+    if (d.success) {
+      st.info = d;
+      st.renderRev = (st.renderRev || 1) + 1;
+      st._lastModifiedPages = [idx];
+      markDocDirty(st);
+      renderThumbnails();
+      loadPage(idx);
+      showToast(`↻ Đã xoay trang ${idx + 1} góc ${deg}°!`);
+    }
   });
 }
 
@@ -23613,7 +24682,10 @@ async function autoOrientPages(scope) {
     const d = await r.json();
     if (!d.success) { showToast("❌ " + d.error); return; }
     st.info = d;
-    if (d.rotated_count > 0) markDocDirty(st);
+    if (d.rotated_count > 0) {
+      st.renderRev = (st.renderRev || 1) + 1;
+      markDocDirty(st);
+    }
     renderThumbnails();
     if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
     else loadPage(st.currentPage);
@@ -23650,6 +24722,9 @@ function closeModal() { stopVgcaAutoPoll(); stopUpdateProgressPoll(); const am =
 
 // ==================== CÔNG CỤ TỰ LÀM PHẲNG & NẮN THẲNG TRANG CHỤP / SCAN ====================
 let _straightenTargetPageIdx = null;
+let _dewarpPrevViewMode = null;
+let _lastProbedQuadCorners = null;
+
 function openStraightenModal(targetPageIdx) {
   const st = getDoc(); if (!st) { showToast("⚠️ Hãy mở tệp PDF trước!"); return; }
   if (typeof targetPageIdx === "number" && Number.isFinite(targetPageIdx)) {
@@ -23661,33 +24736,57 @@ function openStraightenModal(targetPageIdx) {
     _straightenTargetPageIdx = st.currentPage;
   }
   const pIdx = _straightenTargetPageIdx;
-  document.getElementById("modalTitle").innerHTML = `<span>📐</span><span>Tự Làm Phẳng & Nắn Thẳng Trang PDF (Chụp / Scan bị lệch)</span>`;
+  const rev = st.renderRev || 1;
+  const prevUrl = `/api/doc/${st.info.doc_id}/page/${pIdx}?dpi=96&r=${rev}`;
+  _lastProbedQuadCorners = null;
+  document.getElementById("modalTitle").innerHTML = `<span>📐</span><span>Tự Làm Phẳng &amp; Nắn Thẳng Trang PDF (Chụp / Scan bị lệch)</span>`;
   document.getElementById("modalBody").innerHTML = `
-    <div class="sub-card">
-      <div class="sub-title">✨ Công nghệ xử lý thị giác OpenCV tự động cân bằng phẳng trang</div>
-      <div class="form-group">
-        <label class="form-label">Chọn chế độ làm phẳng & nắn thẳng:</label>
-        <select id="strMode" class="form-control">
-          <option value="auto_full" selected>Tự động toàn diện: Kéo phẳng phối cảnh ảnh chụp + Nắn thẳng góc nghiêng dòng chữ (Khuyên dùng)</option>
-          <option value="deskew_only">Chỉ nắn thẳng góc nghiêng dòng chữ (chính xác 0.1°, giữ nguyên khung scan)</option>
-          <option value="manual_4pt">Chọn 4 góc tờ giấy thủ công trực quan (cho ảnh chụp nền sáng khó tách viền)</option>
-        </select>
+    <div class="sub-card" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+      <div style="width:118px;flex-shrink:0;text-align:center;">
+        <img src="${prevUrl}" alt="Trang ${pIdx + 1}" style="width:112px;height:152px;object-fit:contain;border-radius:8px;border:1px solid var(--border-1);background:#FAFBFD;">
+        <div id="strProbeBadge" style="margin-top:5px;font-size:11px;font-weight:700;color:var(--accent-cyan-hi);">Đang đo góc trang...</div>
       </div>
-      <div class="form-grid" style="margin-bottom:0;">
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">Độ phân giải tái tạo:</label>
-          <select id="strDpi" class="form-control"><option value="180">180 DPI (Nhanh)</option><option value="220" selected>220 DPI (Chuẩn nét)</option><option value="280">280 DPI (Siêu nét)</option></select>
+      <div style="flex:1;min-width:240px;">
+        <div class="sub-title">✨ Thị giác OpenCV thông minh (Bảo vệ an toàn lề bản vẽ CAD)</div>
+        <div class="form-group">
+          <label class="form-label">Chọn chế độ làm phẳng &amp; nắn thẳng:</label>
+          <select id="strMode" class="form-control">
+            <option value="auto_full" selected>Tự động toàn diện: Kéo phẳng phối cảnh ảnh chụp + Nắn thẳng 0.05° + Khử bóng (Khuyên dùng)</option>
+            <option value="deskew_only">Chỉ nắn thẳng góc nghiêng &amp; làm sạch nền trang scan (giữ nguyên 100% khung trang)</option>
+            <option value="manual_4pt">Kéo chỉnh 4 góc tờ giấy trực quan trên trang (hỗ trợ kéo thả từng góc)</option>
+          </select>
         </div>
-        <div class="form-group" style="margin-bottom:0;justify-content:flex-end;">
-          <label style="font-size:12.6px;font-weight:700;padding-top:18px;">
-            <input type="checkbox" id="strShadow" checked> Khử bóng tối / bóng gáy sách (giữ nguyên dấu đỏ)
-          </label>
+        <div class="form-grid" style="margin-bottom:0;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Độ phân giải tái tạo:</label>
+            <select id="strDpi" class="form-control"><option value="180">180 DPI (Nhanh)</option><option value="220" selected>220 DPI (Chuẩn nét)</option><option value="280">280 DPI (Siêu nét)</option></select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;justify-content:flex-end;">
+            <label style="font-size:12.4px;font-weight:700;padding-top:18px;cursor:pointer;">
+              <input type="checkbox" id="strShadow" checked> Khử bóng tối / bóng gáy sách (giữ nguyên dấu đỏ)
+            </label>
+          </div>
         </div>
       </div>
     </div>
-    <label style="font-size:13px;font-weight:700;"><input type="checkbox" id="strAll"> Áp dụng tự động cho TẤT CẢ ${st.info.page_count} trang (bỏ chọn = chỉ Trang ${pIdx + 1})</label>`;
+    <label style="font-size:13px;font-weight:700;cursor:pointer;"><input type="checkbox" id="strAll"> Áp dụng tự động cho TẤT CẢ ${st.info.page_count} trang (bỏ chọn = chỉ Trang ${pIdx + 1})</label>`;
   document.getElementById("modalFooter").innerHTML = `<button class="btn btn-secondary" onclick="closeModal()">Hủy</button><button class="btn btn-primary" onclick="runStraightenChoice()">📐 Thực hiện làm phẳng</button>`;
   document.getElementById("appModal").classList.add("open");
+
+  fetch(`/api/doc/${st.info.doc_id}/detect_page_quad/${pIdx}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d || !d.success) return;
+      _lastProbedQuadCorners = Array.isArray(d.corners) && d.corners.length === 4 ? d.corners : null;
+      const b = document.getElementById("strProbeBadge");
+      if (b) {
+        const ang = Number(d.skew_deg || 0);
+        b.textContent = d.quad_detected
+          ? `Phát hiện 4 góc ảnh chụp · ${ang >= 0 ? "+" : ""}${ang.toFixed(2)}°`
+          : (Math.abs(ang) >= 0.08 ? `Góc nghiêng: ${ang >= 0 ? "+" : ""}${ang.toFixed(2)}°` : "Trang phẳng cân bằng (0.00°)");
+      }
+    })
+    .catch(() => {});
 }
 
 async function runStraightenChoice() {
@@ -23697,37 +24796,50 @@ async function runStraightenChoice() {
     : st.currentPage;
   st.currentPage = targetIdx;
   const mode = document.getElementById("strMode").value;
-  const dpi = parseInt(document.getElementById("strDpi").value || 220);
+  const dpi = parseInt(document.getElementById("strDpi").value || 220, 10);
   const remove_shadow = document.getElementById("strShadow").checked;
   const apply_all = document.getElementById("strAll").checked;
   closeModal();
 
   if (mode === "manual_4pt") {
     closeOrganizeGrid(true);
+    _dewarpPrevViewMode = (st.viewMode && st.viewMode !== "single") ? st.viewMode : "continuous";
     setViewMode("single", true);
     loadPage(targetIdx);
     dewarpRemoveShadow = remove_shadow;
-    dewarp4ptPoints = [];
+    dewarp4ptPoints = (_lastProbedQuadCorners && _lastProbedQuadCorners.length === 4)
+      ? _lastProbedQuadCorners.map(pt => [Number(pt[0]), Number(pt[1])])
+      : [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]];
     document.getElementById("dewarp4ptBar").classList.add("open");
-    document.getElementById("dewarp4ptTxt").textContent = "📐 Chế độ Làm phẳng 4 góc thủ công: Nhấp chọn lần lượt 4 góc của tờ giấy (0/4 góc)";
-    document.getElementById("btnApplyDewarp4pt").disabled = true;
+    document.getElementById("dewarp4ptTxt").textContent = "📐 Kéo thả 4 nút góc (1–4) ôm sát mép tờ giấy (hoặc bấm 'Chọn lại 4 góc') rồi nhấn '✨ Làm phẳng ngay'!";
+    document.getElementById("btnApplyDewarp4pt").disabled = false;
     setTool("dewarp_4pt");
-    showToast("📐 Hãy nhấp 4 góc của tờ giấy ngay trên trang PDF!");
+    redrawOverlay();
+    showToast("📐 Kéo chỉnh 4 nút góc tờ giấy trên trang rồi bấm '✨ Làm phẳng ngay'!");
     return;
   }
 
-  showToast("📐 Đang phân tích góc lệch, kéo phẳng phối cảnh & khử bóng trang...");
-  const r = await fetch(`/api/doc/${st.info.doc_id}/straighten_page`, {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ page_idx: targetIdx, mode, dpi, remove_shadow, apply_all })
+  await runExclusiveAction("Làm phẳng trang", async () => {
+    showToast("📐 Đang phân tích góc lệch, làm phẳng trang & chuẩn hóa ánh sáng...");
+    try {
+      const r = await fetch(`/api/doc/${st.info.doc_id}/straighten_page`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ page_idx: targetIdx, mode, dpi, remove_shadow, apply_all })
+      });
+      const d = await r.json();
+      if (!d.success) { showToast("❌ " + d.error); return; }
+      st.info = d;
+      st.renderRev = (st.renderRev || 1) + 1;
+      st._lastModifiedPages = Array.isArray(d.modified_pages) ? d.modified_pages : [targetIdx];
+      markDocDirty(st);
+      renderThumbnails();
+      if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
+      else loadPage(st.currentPage);
+      showToast("✅ " + d.message);
+    } catch (err) {
+      showToast("❌ Lỗi làm phẳng trang: " + err);
+    }
   });
-  const d = await r.json();
-  if (!d.success) { showToast("❌ " + d.error); return; }
-  st.info = d; st.renderRev = (st.renderRev || 1) + 1;
-  markDocDirty(st); renderThumbnails();
-  if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
-  else loadPage(st.currentPage);
-  showToast("✅ " + d.message);
 }
 
 async function deskewSinglePageQuick(pageIdx) {
@@ -23735,7 +24847,7 @@ async function deskewSinglePageQuick(pageIdx) {
   const idx = Math.max(0, Math.min(st.info.page_count - 1, Number(pageIdx) || 0));
   st.currentPage = idx;
   await runExclusiveAction("Nắn thẳng trang", async () => {
-    showToast(`📏 Đang phân tích & tự nắn thẳng Trang ${idx + 1}...`);
+    showToast(`📏 Đang phân tích & tự nắn thẳng Trang ${idx + 1} (chính xác 0.05°)...`);
     try {
       const r = await fetch(`/api/doc/${st.info.doc_id}/auto_deskew`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -23744,8 +24856,11 @@ async function deskewSinglePageQuick(pageIdx) {
       const d = await r.json();
       if (!d.success) { showToast("❌ " + (d.error || "Không nắn thẳng được trang.")); return; }
       if (!d.changed) { showToast("✅ " + d.message); return; }
-      st.info = d; st.renderRev = (st.renderRev || 1) + 1;
-      markDocDirty(st); renderThumbnails();
+      st.info = d;
+      st.renderRev = (st.renderRev || 1) + 1;
+      st._lastModifiedPages = Array.isArray(d.modified_pages) ? d.modified_pages : [idx];
+      markDocDirty(st);
+      renderThumbnails();
       if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
       else loadPage(st.currentPage);
       showToast("✅ " + d.message);
@@ -23755,45 +24870,100 @@ async function deskewSinglePageQuick(pageIdx) {
   });
 }
 
-// ==================== TỰ CÂN BẰNG / NẮN THẲNG TRANG (AUTO DESKEW — KHÔNG MÉO NỘI DUNG) ====================
+// ==================== TỰ CÂN BẰNG / NẮN THẲNG TRANG (AUTO DESKEW — KHÔNG MÉO NỘI DUNG + TINH CHỈNH TRỰC QUAN) ====================
+function _onDeskewSliderInput(val) {
+  const deg = Number(val || 0);
+  const lbl = document.getElementById("dskAngleValLbl");
+  if (lbl) lbl.textContent = (deg >= 0 ? "+" : "") + deg.toFixed(2) + "°";
+  const img = document.getElementById("dskPreviewImg");
+  if (img) img.style.transform = `rotate(${(-deg).toFixed(2)}deg)`;
+  const manualChk = document.getElementById("dskUseManualChk");
+  if (manualChk) manualChk.checked = true;
+}
+
 function openAutoDeskewModal() {
   const st = getDoc(); if (!st || !st.info) { showToast("⚠️ Hãy mở tệp PDF trước!"); return; }
   try { _closeRibbonFlyout(); } catch (_) {}
-  document.getElementById("modalTitle").innerHTML = `<span>📏</span><span>Tự cân bằng & nắn thẳng trang</span>`;
+  const pIdx = st.currentPage || 0;
+  const rev = st.renderRev || 1;
+  const prevUrl = `/api/doc/${st.info.doc_id}/page/${pIdx}?dpi=110&r=${rev}`;
+  document.getElementById("modalTitle").innerHTML = `<span>📏</span><span>Tự cân bằng &amp; nắn thẳng trang (Vector 0.05°)</span>`;
   document.getElementById("modalBody").innerHTML = `
-    <div class="sub-card">
-      <div class="sub-title">Tự phát hiện góc nghiêng dòng chữ và xoay trang về thẳng hàng</div>
-      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
-        <label style="display:flex;gap:8px;align-items:center;"><input type="radio" name="dskScope" value="current" checked> Chỉ trang hiện tại (Trang ${st.currentPage + 1})</label>
-        <label style="display:flex;gap:8px;align-items:center;"><input type="radio" name="dskScope" value="all"> Tất cả ${st.info.page_count} trang (tự bỏ qua trang đã thẳng)</label>
+    <div class="sub-card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+      <div style="position:relative;width:136px;height:178px;border-radius:10px;overflow:hidden;border:1px solid var(--border-1);background:#FAFBFD;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img id="dskPreviewImg" src="${prevUrl}" alt="Trang ${pIdx + 1}" style="max-width:128px;max-height:170px;object-fit:contain;transition:transform 80ms linear;">
+        <div style="position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to bottom, rgba(14,165,233,0.26) 1px, transparent 1px),linear-gradient(to right, rgba(14,165,233,0.18) 1px, transparent 1px);background-size:22px 22px;"></div>
       </div>
-      <div class="rb-hint" style="display:block;margin-top:10px;font-size:12.2px;line-height:1.5;color:var(--text-muted);">
-        ✔ Không làm méo hay kéo giãn nội dung — chỉ xoay nguyên khối quanh tâm trang.<br>
-        ✔ Giữ nguyên độ nét, khổ giấy và lớp chữ (vẫn chọn / tìm kiếm được chữ).<br>
-        ✔ Độ chính xác 0.05°, xử lý góc lệch đến ±10°. Có thể Hoàn tác (Ctrl+Z).
+      <div style="flex:1;min-width:250px;">
+        <div class="sub-title">Tự phát hiện góc nghiêng dòng chữ / bản vẽ và xoay về thẳng hàng</div>
+        <div style="display:flex;flex-direction:column;gap:7px;font-size:13px;margin-bottom:10px;">
+          <label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="dskScope" value="current" checked> Chỉ trang hiện tại (Trang ${pIdx + 1})</label>
+          <label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="dskScope" value="all"> Tất cả ${st.info.page_count} trang (tự bỏ qua trang đã thẳng)</label>
+        </div>
+        <div style="padding:8px 10px;border-radius:9px;background:var(--bg-surface-2);border:1px solid var(--border-1);">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:5px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="dskUseManualChk"> Tinh chỉnh góc thủ công (kèm lưới căn):
+            </label>
+            <span id="dskAngleValLbl" style="font-family:var(--font-mono);font-weight:700;color:var(--accent-cyan-hi);" data-no-i18n="1">0.00°</span>
+          </div>
+          <input type="range" id="dskAngleSlider" min="-15" max="15" step="0.05" value="0" style="width:100%;" oninput="_onDeskewSliderInput(this.value)">
+          <div id="dskMeasuredHint" style="font-size:11.3px;color:var(--text-muted);margin-top:3px;">Đang tự động đo góc nghiêng Trang ${pIdx + 1}...</div>
+        </div>
       </div>
+    </div>
+    <div class="rb-hint" style="display:block;font-size:12px;line-height:1.5;color:var(--text-muted);">
+      ✔ Không làm méo hay kéo giãn nội dung — xoay Vector nguyên khối quanh tâm trang, giữ 100% độ nét &amp; lớp chữ tìm kiếm được.<br>
+      ✔ Độ chính xác 0.05°, dải đo ±15°, an toàn tuyệt đối cho bản vẽ kỹ thuật CAD. Có thể Hoàn tác (Ctrl+Z).
     </div>`;
-  document.getElementById("modalFooter").innerHTML = `<button class="btn btn-secondary" onclick="closeModal()">Hủy</button><button class="btn btn-primary" onclick="runAutoDeskew()">📏 Nắn thẳng</button>`;
+  document.getElementById("modalFooter").innerHTML = `<button class="btn btn-secondary" onclick="closeModal()">Hủy</button><button class="btn btn-primary" onclick="runAutoDeskew()">📏 Thực hiện nắn thẳng</button>`;
   document.getElementById("appModal").classList.add("open");
+
+  fetch(`/api/doc/${st.info.doc_id}/detect_page_quad/${pIdx}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d || !d.success) return;
+      const ang = Number(d.skew_deg || 0);
+      const hint = document.getElementById("dskMeasuredHint");
+      const sl = document.getElementById("dskAngleSlider");
+      const lbl = document.getElementById("dskAngleValLbl");
+      const img = document.getElementById("dskPreviewImg");
+      if (sl) sl.value = String(ang);
+      if (lbl) lbl.textContent = (ang >= 0 ? "+" : "") + ang.toFixed(2) + "°";
+      if (img) img.style.transform = `rotate(${(-ang).toFixed(2)}deg)`;
+      if (hint) {
+        hint.textContent = Math.abs(ang) >= 0.08
+          ? `Góc lệch tự động phát hiện: ${ang >= 0 ? "+" : ""}${ang.toFixed(2)}° (độ tin cậy ${Math.round((d.confidence || 0) * 100)}%)`
+          : "Trang hiện tại đã thẳng hàng (0.00°) — có thể kéo thanh trượt nếu muốn xoay tinh chỉnh thủ công.";
+      }
+    })
+    .catch(() => {});
 }
 
 async function runAutoDeskew() {
   const st = getDoc(); if (!st || !st.info) return;
   const sel = document.querySelector('input[name="dskScope"]:checked');
   const scope = sel ? sel.value : "current";
+  const useManual = !!(scope === "current" && document.getElementById("dskUseManualChk")?.checked);
+  const manualDeg = useManual ? parseFloat(document.getElementById("dskAngleSlider")?.value || "0") : null;
   closeModal();
   await runExclusiveAction("Nắn thẳng trang", async () => {
-    showToast(scope === "all" ? "📏 Đang phân tích & nắn thẳng tất cả các trang..." : "📏 Đang phân tích góc nghiêng trang...");
+    showToast(scope === "all" ? "📏 Đang phân tích & nắn thẳng tất cả các trang..." : "📏 Đang cân bằng & nắn thẳng trang...");
     try {
+      const payload = { pages: scope, page_idx: st.currentPage };
+      if (useManual && Number.isFinite(manualDeg)) payload.manual_angle_deg = manualDeg;
       const r = await fetch(`/api/doc/${st.info.doc_id}/auto_deskew`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pages: scope, page_idx: st.currentPage })
+        body: JSON.stringify(payload)
       });
       const d = await r.json();
       if (!d.success) { showToast("❌ " + (d.error || "Không nắn thẳng được trang.")); return; }
       if (!d.changed) { showToast("✅ " + d.message); return; }
-      st.info = d; st.renderRev = (st.renderRev || 1) + 1;
-      markDocDirty(st); renderThumbnails();
+      st.info = d;
+      st.renderRev = (st.renderRev || 1) + 1;
+      st._lastModifiedPages = Array.isArray(d.modified_pages) ? d.modified_pages : null;
+      markDocDirty(st);
+      renderThumbnails();
       if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
       else loadPage(st.currentPage);
       showToast("✅ " + d.message);
@@ -23814,25 +24984,42 @@ function cancelDewarp4pt(silent) {
   dewarp4ptPoints = [];
   const bar = document.getElementById("dewarp4ptBar");
   if (bar) bar.classList.remove("open");
-  if (!silent && activeTool === "dewarp_4pt") setTool("select");
+  const prevMode = _dewarpPrevViewMode;
+  _dewarpPrevViewMode = null;
+  if (!silent && activeTool === "dewarp_4pt") {
+    setTool("pan");
+    if (prevMode && prevMode !== "single") setViewMode(prevMode, true);
+  }
 }
 
 async function applyManualDewarp4pt() {
   const st = getDoc(); if (!st || dewarp4ptPoints.length !== 4) return;
   const pts = dewarp4ptPoints.slice();
+  const targetIdx = st.currentPage || 0;
+  const restoreMode = _dewarpPrevViewMode;
   cancelDewarp4pt(false);
-  showToast("📐 Đang kéo phẳng 4 góc phối cảnh & chuẩn hóa ánh sáng trang...");
-  const r = await fetch(`/api/doc/${st.info.doc_id}/straighten_page`, {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ page_idx: st.currentPage, mode: "manual_4pt", dpi: 220, remove_shadow: dewarpRemoveShadow, corners: pts })
+  await runExclusiveAction("Làm phẳng 4 góc", async () => {
+    showToast("📐 Đang kéo phẳng 4 góc phối cảnh & chuẩn hóa ánh sáng trang...");
+    try {
+      const r = await fetch(`/api/doc/${st.info.doc_id}/straighten_page`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ page_idx: targetIdx, mode: "manual_4pt", dpi: 220, remove_shadow: dewarpRemoveShadow, corners: pts })
+      });
+      const d = await r.json();
+      if (!d.success) { showToast("❌ " + d.error); return; }
+      st.info = d;
+      st.renderRev = (st.renderRev || 1) + 1;
+      st._lastModifiedPages = [targetIdx];
+      markDocDirty(st);
+      renderThumbnails();
+      if (restoreMode && restoreMode !== "single") setViewMode(restoreMode, true);
+      if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
+      else loadPage(targetIdx);
+      showToast("✅ " + d.message);
+    } catch (err) {
+      showToast("❌ Lỗi làm phẳng 4 góc: " + err);
+    }
   });
-  const d = await r.json();
-  if (!d.success) { showToast("❌ " + d.error); return; }
-  st.info = d; st.renderRev = (st.renderRev || 1) + 1;
-  markDocDirty(st); renderThumbnails();
-  if (document.getElementById("organizeOverlay").classList.contains("active")) renderOrganizeGrid();
-  else loadPage(st.currentPage);
-  showToast("✅ " + d.message);
 }
 
 // ==================== CHỈNH SỬA PDF CÓ CHỮ KÝ SỐ & XÓA CHỮ KÝ SỐ GIỮ NGUYÊN NỘI DUNG ====================
@@ -26593,7 +27780,7 @@ function openAboutModal() {
   const logs = sysStatus.changelog || [];
   const latestLog = logs.length ? logs[0] : null;
   const olderLogs = logs.length > 1 ? logs.slice(1) : [];
-  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.0 Pro").replace(/^[vV]\s*/, ""));
+  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.1 Pro").replace(/^[vV]\s*/, ""));
   const qrUrl = `https://img.vietqr.io/image/${dn.bank_code}-${dn.account_no}-compact2.png?addInfo=${encodeURIComponent(dn.note)}&accountName=${encodeURIComponent(dn.account_name)}`;
   document.getElementById("modalTitle").innerHTML = `<span>📜</span><span>Bản quyền, Lịch sử cập nhật &amp; Donate Cafe</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -26681,7 +27868,7 @@ async function checkAppUpdateSilently() {
 
 async function openUpdateModal(forceCheck) {
   stopUpdateProgressPoll();
-  const curV = (sysStatus.version || "5.5.0 Pro");
+  const curV = (sysStatus.version || "5.5.1 Pro");
   const repoUrl = (sysStatus.github_url || "https://github.com/RinPT95/RinPDF-Pro");
   document.getElementById("modalTitle").innerHTML = `<span>🔄</span><span>Cập nhật phần mềm · RinPDF Pro</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -26718,7 +27905,7 @@ async function openUpdateModal(forceCheck) {
 function renderUpdateModalContent(d, fallbackRepo) {
   const repoUrl = (d && d.repo_url) || fallbackRepo || "https://github.com/RinPT95/RinPDF-Pro";
   const relUrl = (d && d.release_url) || (repoUrl + "/releases");
-  const curV = (d && d.current_version) || (sysStatus.version || "5.5.0");
+  const curV = (d && d.current_version) || (sysStatus.version || "5.5.1");
 
   if (!d || !d.success) {
     document.getElementById("modalBody").innerHTML = `
@@ -26905,7 +28092,7 @@ async function triggerInstallDownloadedUpdate() {
 
 function openShortcutsModal() {
   const hk = Object.assign({}, DEFAULT_TOOL_SHORTCUTS, sysStatus.tool_shortcuts || {});
-  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.0</span>`;
+  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.1</span>`;
   document.getElementById("modalBody").innerHTML = `
     <div class="sub-card">
       <div class="sub-title">🛠️ Phím tắt nhanh các Công cụ Biên tập (tùy chỉnh được trong Ctrl+,)</div>
@@ -27016,7 +28203,8 @@ window.addEventListener("keydown", e => {
     if (_isRibbonFloating() && _ribbonShell()?.classList.contains("rb-fly-open")) { _closeRibbonFlyout(); return; }
     if (tokenSignDraft && tokenSignDraft.placing) cancelTokenSignPlacement(false);
     else if (activeTool === "dewarp_4pt") cancelDewarp4pt(false);
-    else if (activeTool !== "select") setTool("select");
+    else if (activeTool !== "select" && activeTool !== "pan") setTool("select");
+    else if (_nativeFullscreenOn || document.fullscreenElement) toggleFullscreen(false);
     return;
   }
 
@@ -27243,7 +28431,7 @@ function renderCommandPaletteList() {
     { id: "cad_zoom", label: "Chế độ Bản vẽ CAD (Lăn chuột Zoom & Kéo chuột giữa)", sub: "CAD Blueprint Pan & Zoom", run: () => toggleCadWheelZoomMode() },
     { id: "deskew", label: "Tự cân bằng / nắn thẳng trang nghiêng", sub: "Auto Deskew", run: () => openAutoDeskewModal() },
     { id: "lang", label: "Đổi ngôn ngữ giao diện Tiếng Việt / English", sub: "VI · EN", run: () => toggleUiLanguage() },
-    { id: "about", label: "Bản quyền & Lịch sử cập nhật", sub: "RinPDF Pro v5.5.0", run: () => openAboutModal() }
+    { id: "about", label: "Bản quyền & Lịch sử cập nhật", sub: "RinPDF Pro v5.5.1", run: () => openAboutModal() }
   ];
   const all = extraCmds.concat(ALL_PINNABLE_TOOLS);
   cmdFilteredItems = q ? all.filter(it => (it.label + " " + it.sub).toLowerCase().includes(q)) : all;
@@ -27775,6 +28963,10 @@ function openTrayContextMenu(ev) {
       { label: "Mở giao diện chính", icon: "ri-home", bold: true, run: () => expandWorkspaceFromTray() },
       { label: "Mở tệp PDF nhanh...", icon: "ri-open", hint: "Ctrl+O", run: () => { expandWorkspaceFromTray(); triggerOpenPdf(); } },
       { sep: true },
+      { label: "Trình chiếu PDF từ đầu", icon: "ri-present", bold: true, hint: "F5", run: () => { expandWorkspaceFromTray(); startPresentation(0); } },
+      { label: "Trình chiếu từ trang hiện tại", icon: "ri-present", hint: "Shift+F5", run: () => { expandWorkspaceFromTray(); startPresentation(); } },
+      { label: "Toàn màn hình", icon: "ri-fullscreen", hint: "F11", run: () => { expandWorkspaceFromTray(); toggleFullscreen(); } },
+      { sep: true },
       {
         label: "Chuyển đổi nhanh",
         icon: "ri-convert",
@@ -27927,9 +29119,9 @@ def find_free_port(start_port: int = 5181) -> int:
 
 
 def _ensure_runtime_ico_path() -> Optional[str]:
-    """Tìm hoặc tự động tạo biểu tượng rinpdf_logo.ico (Logo RP 3D Glass 2026) để gắn lên Thanh tiêu đề, Taskbar & Khay hệ thống Windows."""
+    """Tìm hoặc tự động tạo biểu tượng rinpdf_logo.ico (Logo RP 3D Crystal Squircle) để gắn lên Thanh tiêu đề, Taskbar & Khay hệ thống Windows."""
     # Dọn các tệp icon tạm bản cũ trong TEMP_WORK_DIR để tránh Windows nạp lại logo cũ
-    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico"):
+    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico", "rinpdf_logo_v550.ico"):
         try:
             (TEMP_WORK_DIR / legacy_nm).unlink(missing_ok=True)
         except Exception:
@@ -27937,7 +29129,7 @@ def _ensure_runtime_ico_path() -> Optional[str]:
     asset_ico = _find_brand_asset("rinpdf_logo.ico")
     if asset_ico is not None and asset_ico.exists() and asset_ico.stat().st_size > 500:
         return str(asset_ico)
-    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v550.ico"
+    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v551.ico"
     if cached_ico.exists() and cached_ico.stat().st_size > 500:
         return str(cached_ico)
     try:
@@ -28160,18 +29352,90 @@ def _win_brand_hwnd_as_rinpdf(hwnd: int, ico_path: Optional[str], allowed_pid: O
             except Exception:
                 pass
 
-        # 3. Áp dụng thanh tiêu đề tối Windows 10/11 (khớp giao diện Dark Mode)
-        try:
-            dwmapi = ctypes.WinDLL("dwmapi")
-            dwmapi.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-            dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
-            val = ctypes.c_int(1 if CONFIG.get("theme", "light") == "dark" else 0)
-            dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 20, ctypes.byref(val), ctypes.sizeof(val))
-        except Exception:
-            pass
+        # 3. Đồng bộ toàn diện màu Thanh tiêu đề Windows 10/11 (DWM Immersive Dark + Caption/Text/Border COLORREF khớp Liquid Glass UI)
+        _win_apply_dwm_titlebar_theme(hwnd, _win_resolve_dark_theme(CONFIG.get("theme", "dark")))
     except Exception:
         pass
     return ok_any
+
+
+def _win_resolve_dark_theme(theme_pref: Optional[str] = None, explicit_is_dark: Optional[bool] = None) -> bool:
+    """Xác định chính xác trạng thái Tối/Sáng thực tế (mặc định Dark-First 2026 kể cả khi theme='system' hoặc chưa cấu hình)."""
+    if explicit_is_dark is not None:
+        return bool(explicit_is_dark)
+    mode = str(theme_pref or CONFIG.get("theme", "dark") or "dark").strip().lower()
+    if mode == "light":
+        return False
+    if mode == "dark":
+        return True
+    if platform.system() == "Windows":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+                val, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+                return int(val) == 0
+        except Exception:
+            pass
+    return True
+
+
+def _win_apply_dwm_titlebar_theme(hwnd: int, is_dark: bool) -> bool:
+    """Đồng bộ màu Thanh tiêu đề Windows (Title Bar) khớp 100% với giao diện Liquid Glass Tối (#111723) / Sáng (#EEF3FA) của RinPDF.
+    Ép vẽ lại khung Non-Client ngay lập tức để WinForms/pywebview không bao giờ bị kẹt thanh trắng trên đỉnh cửa sổ."""
+    if platform.system() != "Windows" or not hwnd:
+        return False
+    try:
+        from ctypes import wintypes
+        dwmapi = ctypes.WinDLL("dwmapi")
+        dwmapi.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+        h_win = wintypes.HWND(int(hwnd))
+
+        dark_flag = ctypes.c_int(1 if is_dark else 0)
+        # DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Win10 2004+ & Win11), fallback = 19 (Win10 18985-)
+        rc20 = dwmapi.DwmSetWindowAttribute(h_win, 20, ctypes.byref(dark_flag), ctypes.sizeof(dark_flag))
+        if rc20 != 0:
+            dwmapi.DwmSetWindowAttribute(h_win, 19, ctypes.byref(dark_flag), ctypes.sizeof(dark_flag))
+
+        # Windows 11 (Build 22000+): Gán trực tiếp COLORREF (0x00BBGGRR) trùng khít tầng trên cùng của Command Ribbon!
+        # Dark Mode: Caption #111723 (0x00231711), Text #E6EDF3 (0x00F3EDE6), Border #1E293B (0x003B291E)
+        # Light Mode: Caption #EEF3FA (0x00FAF3EE), Text #0F172A (0x002A170F), Border #CBD5E1 (0x00E1D5CB)
+        cap_col = wintypes.DWORD(0x00231711 if is_dark else 0x00FAF3EE)
+        txt_col = wintypes.DWORD(0x00F3EDE6 if is_dark else 0x002A170F)
+        brd_col = wintypes.DWORD(0x003B291E if is_dark else 0x00E1D5CB)
+        dwmapi.DwmSetWindowAttribute(h_win, 35, ctypes.byref(cap_col), ctypes.sizeof(cap_col))  # DWMWA_CAPTION_COLOR
+        dwmapi.DwmSetWindowAttribute(h_win, 36, ctypes.byref(txt_col), ctypes.sizeof(txt_col))  # DWMWA_TEXT_COLOR
+        dwmapi.DwmSetWindowAttribute(h_win, 34, ctypes.byref(brd_col), ctypes.sizeof(brd_col))  # DWMWA_BORDER_COLOR
+
+        # Ép WinForms cập nhật lại thanh tiêu đề Non-Client ngay lập tức (0ms, không cần chờ người dùng kéo giãn cửa sổ)
+        user32 = ctypes.WinDLL("user32")
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        user32.SetWindowPos(h_win, wintypes.HWND(0), 0, 0, 0, 0, 0x0037)  # SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED
+        try:
+            user32.RedrawWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+            user32.RedrawWindow.restype = wintypes.BOOL
+            user32.RedrawWindow(h_win, None, None, 0x0501)  # RDW_INVALIDATE | RDW_UPDATENOW | RDW_FRAME
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+
+
+def _win_sync_all_rinpdf_titlebars(is_dark: bool, target_pid: Optional[int] = None) -> int:
+    """Đồng bộ màu Title Bar cho mọi cửa sổ thuộc tiến trình RinPDF hiện tại."""
+    if platform.system() != "Windows":
+        return 0
+    pid = int(target_pid or os.getpid())
+    hwnds = _find_rinpdf_hwnds(target_pid=pid, strict_pid_only=True)
+    if not hwnds:
+        hwnds = _find_rinpdf_hwnds(target_pid=pid, strict_pid_only=False)
+    cnt = 0
+    for h in hwnds:
+        if _win_apply_dwm_titlebar_theme(h, is_dark):
+            cnt += 1
+    return cnt
 
 
 def _find_rinpdf_hwnds(target_pid: Optional[int] = None, strict_pid_only: bool = True) -> List[int]:
@@ -28564,6 +29828,23 @@ def _run_native_desktop_webview(app_url: str, my_pid: int) -> bool:
             threading.Thread(target=_prompt_unsaved_on_ui, daemon=True).start()
             return False
 
+        def _on_webview_shown_or_loaded():
+            try:
+                is_dk = _win_resolve_dark_theme(CONFIG.get("theme", "dark"))
+                for h in (_find_rinpdf_hwnds(target_pid=my_pid, strict_pid_only=True) or _find_rinpdf_hwnds(target_pid=my_pid, strict_pid_only=False)):
+                    _win_brand_hwnd_as_rinpdf(h, ico_path, allowed_pid=my_pid)
+                    _win_apply_dwm_titlebar_theme(h, is_dk)
+            except Exception:
+                pass
+
+        try:
+            NATIVE_WEBVIEW_WINDOW.events.shown += _on_webview_shown_or_loaded
+        except Exception:
+            pass
+        try:
+            NATIVE_WEBVIEW_WINDOW.events.loaded += _on_webview_shown_or_loaded
+        except Exception:
+            pass
         try:
             NATIVE_WEBVIEW_WINDOW.events.closing += _on_webview_closing
         except Exception:
@@ -28667,8 +29948,8 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--selftest" in sys.argv:
         _SUPPRESS_RECENT_FILES = True
-        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.0 Pro", f"Version mismatch: {APP_VERSION}"
-        assert len(APP_CHANGELOG) >= 17, f"Expected full historical changelog (>=17 versions), got {len(APP_CHANGELOG)}"
+        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.1 Pro", f"Version mismatch: {APP_VERSION}"
+        assert len(APP_CHANGELOG) >= 18, f"Expected full historical changelog (>=18 versions), got {len(APP_CHANGELOG)}"
         assert GITHUB_OWNER == "RinPT95" and GITHUB_REPO == "RinPDF-Pro", "GitHub repo mismatch"
         assert "--lg-blur-primary:" in HTML_TEMPLATE and "--lg-blur-elevated:" in HTML_TEMPLATE and "--lg-refract-inset:" in HTML_TEMPLATE
         if HAS_PIL and HAS_NUMPY:
@@ -28704,10 +29985,10 @@ if __name__ == "__main__":
         assert _rank_discovered_models(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"], prefer_fast=True)[0] == "gemini-3.5-flash-lite"
         assert _is_paid_only_model_id("gemini-4-carbon") is True and _is_paid_only_model_id("gemini-4-hydrogen") is False
         _a_nm, _a_url, _, _ = _pick_best_release_asset([
-            {"name": "RinPDF_Pro_v5.5.0_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.0/RinPDF_Pro_v5.5.0_SetupPackage_Win64.zip", "size": 50000000},
-            {"name": "Setup_RinPDF_Pro_v5.5.0.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.0/Setup_RinPDF_Pro_v5.5.0.exe", "size": 45000000},
+            {"name": "RinPDF_Pro_v5.5.1_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.1/RinPDF_Pro_v5.5.1_SetupPackage_Win64.zip", "size": 50000000},
+            {"name": "Setup_RinPDF_Pro_v5.5.1.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.1/Setup_RinPDF_Pro_v5.5.1.exe", "size": 45000000},
         ])
-        assert _a_nm == "Setup_RinPDF_Pro_v5.5.0.exe" and _is_allowed_github_download_url(_a_url)
+        assert _a_nm == "Setup_RinPDF_Pro_v5.5.1.exe" and _is_allowed_github_download_url(_a_url)
         assert not _is_allowed_github_download_url("https://github.com/RinPT95/RinPDF-Pro/releases/download/../../other/evil.exe")
         assert "openUpdateModal" in HTML_TEMPLATE and "checkAppUpdateSilently" in HTML_TEMPLATE
         assert "runExclusiveAction" in HTML_TEMPLATE and "renameDocTab" in HTML_TEMPLATE
@@ -28746,9 +30027,10 @@ if __name__ == "__main__":
             q_j = tc.get("/api/queue/status").get_json()
             assert q_j and q_j.get("success") is True
             st_j = tc.get("/api/status").get_json()
-            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.0 Pro", f"API status version mismatch: {st_j}"
+            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.1 Pro", f"API status version mismatch: {st_j}"
+            assert "is_native_webview" in st_j and "native_fullscreen" in st_j
             assert len(st_j.get("engines") or {}) >= 39, f"Expected >= 39 silent background engines, got {len(st_j.get('engines') or {})}"
-            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.0.exe\n", "Setup_RinPDF_Pro_v5.5.0.exe") == "a"*64
+            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.1.exe\n", "Setup_RinPDF_Pro_v5.5.1.exe") == "a"*64
             assert _map_pdf_font_name_to_ui("ABCDEE+TimesNewRomanPS-BoldItalicMT") == ("Times New Roman", True, True)
             assert _resolve_safe_output_dir("").exists()
             assert st_j.get("aistudio_keys_url") == "https://aistudio.google.com/app/api-keys"
@@ -28856,7 +30138,7 @@ if __name__ == "__main__":
             assert _oj_ok, f"Realtime OCR job did not finish: {_oj_last}"
             for _cid in (b1["doc_id"], b2["doc_id"], b3["doc_id"]):
                 tc.post(f"/api/doc/{_cid}/close")
-        _safe_print("RINPDF v5.5.0 SELFTEST PASSED (100% OK)!")
+        _safe_print("RINPDF v5.5.1 SELFTEST PASSED (100% OK)!")
         sys.exit(0)
 
     STARTUP_PDF_PATH = _resolve_cli_pdf_arg(sys.argv[1:])

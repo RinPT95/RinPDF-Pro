@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title Dong Goi Bo Cai Dat Chuan Windows - RinPDF Pro v5.5.0
+title Dong Goi Bo Cai Dat Chuan Windows - RinPDF Pro v5.5.1
 pushd "%~dp0"
 
 echo ============================================================================
-echo   TRINH DONG GOI BO CAI DAT TU DONG 1-CLICK: RINPDF PRO v5.5.0
-echo   Xuat file: dist\Setup_RinPDF_Pro_v5.5.0.exe ^& SetupPackage_Win64.zip
+echo   TRINH DONG GOI BO CAI DAT TU DONG 1-CLICK: RINPDF PRO v5.5.1
+echo   Xuat file: dist\Setup_RinPDF_Pro_v5.5.1.exe ^& SetupPackage_Win64.zip
 echo ============================================================================
 echo.
 
@@ -131,8 +131,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for /f "usebackq delims=" %%V in (`"%PS_EXE%" -NoProfile -Command "$m = Select-String -LiteralPath 'installer\RinPDF_Setup.iss' -Pattern '#define\s+MyAppVersion\s+\"([0-9.]+)\"' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value } else { '5.5.0' }"`) do set "APP_VER=%%V"
-if not defined APP_VER set "APP_VER=5.5.0"
+for /f "usebackq delims=" %%V in (`"%PS_EXE%" -NoProfile -Command "$m = Select-String -LiteralPath 'installer\RinPDF_Setup.iss' -Pattern '#define\s+MyAppVersion\s+\"([0-9.]+)\"' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value } else { '5.5.1' }"`) do set "APP_VER=%%V"
+if not defined APP_VER set "APP_VER=5.5.1"
 
 echo [5/5] Dong goi Setup_RinPDF_Pro_v%APP_VER%.exe bang Inno Setup 6...
 set "ISCC="

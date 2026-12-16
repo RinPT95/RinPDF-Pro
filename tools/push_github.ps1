@@ -14,7 +14,7 @@ Set-Location -LiteralPath $rootDir
 
 $ghUser = "RinPT95"
 $ghRepo = "RinPDF-Pro"
-$curVer = "5.5.0"
+$curVer = "5.5.1"
 
 function Read-CurrentVersion {
     param([string]$AppFile)
@@ -25,7 +25,7 @@ function Read-CurrentVersion {
             return $m.Groups[1].Value.Trim()
         }
     }
-    return "5.5.0"
+    return "5.5.1"
 }
 
 function Find-GitExe {
@@ -83,7 +83,7 @@ try {
     }
 
     $newVer = $curVer
-    $inVer = Read-Host "Nhan Enter de phat hanh [v$curVer] hoac go so phien ban moi (vd 5.5.0)"
+    $inVer = Read-Host "Nhan Enter de phat hanh [v$curVer] hoac go so phien ban moi (vd 5.5.1)"
     if ($inVer -and $inVer.Trim() -ne "") {
         $cleaned = ($inVer.Trim() -replace '^[vV]+', '').Trim()
         if ($cleaned -match '^[0-9]+(\.[0-9]+){1,3}$') {

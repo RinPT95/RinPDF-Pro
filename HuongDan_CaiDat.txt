@@ -1,5 +1,5 @@
 =============================================================================
-  RINPDF PRO v5.5.0 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH (LIQUID GLASS UI & 120FPS)
+  RINPDF PRO v5.5.1 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH (LIQUID GLASS UI & 120FPS)
   Copyright (c) Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
   Facebook : https://www.facebook.com/rinnpham.81/
   GitHub   : https://github.com/RinPT95/RinPDF-Pro
@@ -9,23 +9,23 @@
 1. CHẠY THỬ NGAY TRÊN MÁY (1-CLICK — TỰ ĐỘNG DÒ/TẢI PYTHON NẾU CHƯA CÓ):
    - Nháy đúp tệp CHAY_THU_RINPDF_1CLICK.bat để tự động kiểm thử & mở ứng dụng.
 
-2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.5.0.exe):
+2. ĐÓNG GÓI THÀNH BỘ CÀI ĐẶT WINDOWS (Setup_RinPDF_Pro_v5.5.1.exe):
    - Nháy đúp tệp BUILD_SETUP_1CLICK.bat (tự cài thư viện + kiểm tra khóa chức năng + python311.dll + Inno Setup 6).
-   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.5.0.exe, dist\RinPDF_Pro_v5.5.0_SetupPackage_Win64.zip và dist\SHA256SUMS.txt.
+   - Kết quả xuất tại: dist\Setup_RinPDF_Pro_v5.5.1.exe, dist\RinPDF_Pro_v5.5.1_SetupPackage_Win64.zip và dist\SHA256SUMS.txt.
 
 3. ĐẨY LÊN GITHUB & TỰ ĐỘNG BUILD BỘ CÀI QUA GITHUB ACTIONS:
-   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.5.0.
-   - Sau ~4 phút, vào mục Releases -> v5.5.0 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.5.0.exe.
+   - Nháy đúp tệp PUSH_TO_GITHUB_1CLICK.bat -> nhấn Enter để đẩy code & gắn thẻ v5.5.1.
+   - Sau ~4 phút, vào mục Releases -> v5.5.1 Latest trên GitHub để tải Setup_RinPDF_Pro_v5.5.1.exe.
 
-4. NÂNG CẤP & HOÀN THIỆN TOÀN DIỆN TRÊN BẢN v5.5.0 PRO (LIQUID GLASS UI):
+4. NÂNG CẤP & HOÀN THIỆN TOÀN DIỆN TRÊN BẢN v5.5.1 PRO (LIQUID GLASS UI):
    - Nâng cấp toàn bộ giao diện chuẩn Liquid Glass UI: kính trong mờ khúc xạ đa tầng, viền ánh sáng Specular 1px,
      bo góc đồng tâm Squircle, viên nang kính nổi (Floating Glass Capsules) và chuyển động đàn hồi mượt 120fps.
    - Thiết kế mới Logo RinPDF 3D Crystal RP bo góc Squircle xóa nền RGBA trong suốt tuyệt đối; chuẩn hóa 100%
      hệ thống icon Vector SVG quang học và nâng cấp thuật toán tách phông khử viền trắng ảnh chữ ký / con dấu.
    - Kéo & di chuyển bản vẽ kỹ thuật PDF 360° siêu mượt (độ trễ 0ms) bằng nút con lăn chuột giữa hoặc Space + Kéo,
-     thu phóng 60–120fps tới 600% bám con trỏ chuột (Ctrl + Lăn chuột hoặc bật [Bản vẽ]), kéo-thả PDF toàn cửa sổ.
-   - Hoàn thiện 100% dịch thuật song ngữ Tiếng Việt <-> English, hiển thị đầy đủ 17 mốc Lịch sử cập nhật từ v1.0.0 Pro
-     đến v5.5.0 Pro tại mục Bản quyền và tích hợp 23 Khóa tự động bảo vệ toàn bộ chức năng đã hoàn chỉnh.
+     thu phóng 60–120fps tới 2000% (ống kính Vector ROI siêu nét) bám con trỏ chuột (Ctrl + Lăn chuột hoặc bật [Bản vẽ]), kéo-thả PDF toàn cửa sổ.
+   - Hoàn thiện 100% dịch thuật song ngữ Tiếng Việt <-> English, hiển thị đầy đủ 18 mốc Lịch sử cập nhật từ v1.0.0 Pro
+     đến v5.5.1 Pro tại mục Bản quyền và tích hợp 24 Khóa tự động Ký khóa mật mã (Sign Lock) bảo vệ toàn bộ chức năng đã hoàn chỉnh.
 
 5. SỬ DỤNG TÍNH NĂNG AI (XUẤT WORD / EXCEL / POWERPOINT / OCR AI):
    - RinPDF không lưu sẵn API Key cứng để bảo mật mã nguồn mở.

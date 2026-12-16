@@ -17,7 +17,6 @@ import ast
 import hashlib
 import io
 import json
-import os
 import pathlib
 import re
 import subprocess
@@ -175,7 +174,7 @@ def lock_02_brand_author_no_pure_black_no_secrets() -> str:
 
 def lock_03_full_16_version_changelog_unclipped() -> str:
     expected_versions = [
-        "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
+        "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
         "v5.3.0 Pro", "v5.2.3 Pro", "v5.2.2 Pro", "v5.2.1 Pro",
         "v5.2.0 Pro", "v5.1.0 Pro", "v5.0.0 Pro", "v4.0.0 Pro",
         "v3.9.0 Pro", "v3.0.0 Pro", "v2.0.0 Pro", "v1.0.0 Pro",
@@ -223,7 +222,7 @@ def lock_04_frozen_python311_vcpp_and_inno_uipi() -> str:
 def lock_05_direct_open_coldstart_and_tray_logo() -> str:
     src = _read_utf8(APP_PY)
     assert "started_at" in src and "18.0" in src, "Cold-start 18s grace period missing in _try_forward_to_running_instance"
-    assert 'TEMP_WORK_DIR / "rinpdf_logo_v550.ico"' in src and '"rinpdf_logo_v550.ico"' in src, "Active icon cache filename out of sync"
+    assert 'TEMP_WORK_DIR / "rinpdf_logo_v551.ico"' in src and '"rinpdf_logo_v551.ico"' in src, "Active icon cache filename out of sync"
 
     with tempfile.TemporaryDirectory() as td:
         pdf_p = (pathlib.Path(td).resolve()) / "Ho so Ban ve (2026).PDF"
@@ -287,13 +286,15 @@ def lock_09_auto_hide_all_tools_drawer_on_pdf_open() -> str:
 def lock_10_narrow_left_doc_rail_and_bottom_right_tray() -> str:
     html = app_mod.HTML_TEMPLATE
     m = re.search(r"\.doc-rail\s*\{[^}]*?\bwidth:\s*(\d+)px", html, re.S)
-    assert m and int(m.group(1)) <= 160, f".doc-rail must remain narrowed (<=160px), got {m.group(1) if m else 'missing'}"
+    assert m and int(m.group(1)) <= 100, f".doc-rail must remain ultra-compact (<=100px), got {m.group(1) if m else 'missing'}"
+    for rtp_id in ("btnCollapseRightThumbs", "rightThumbsExpandTab", "btnSbToggleRightThumbs"):
+        assert f'id="{rtp_id}"' in html, f"Collapsible right-thumbnails control missing #{rtp_id}"
     sb_idx = html.find('class="statusbar"')
     assert sb_idx > 0
     sb_slice = html[sb_idx:]
     for expected_id in ("btnLangToggle", "btnTrayFlyout", "btnThemeToggle", "sbOcrKeyBtn"):
         assert f'id="{expected_id}"' in sb_slice, f"Bottom-right statusbar tray missing #{expected_id}"
-    return f"Narrow .doc-rail ({m.group(1)}px) & bottom-right tray locked"
+    return f"Compact .doc-rail ({m.group(1)}px), collapsible right-thumbs & bottom-right tray locked"
 
 
 def lock_11_right_thumbnails_compact_and_context_actions() -> str:
@@ -319,10 +320,11 @@ def lock_12_view_modes_two_page_130_continuous_and_multi_4_12() -> str:
     # Execute real _computeViewerPageBox in Node.js to prove:
     # 1) At z=1.3 in Hai trang, 2 pages fit inside stage width (2 * wPx <= stageWidth)
     # 2) Zooming 1.30 -> 1.31 is smooth & continuous (delta <= 12px, zero jump cliff!)
+    # 3) Deep CAD zoom 1500% -> 2000% scales smoothly up to MAX_PDF_ZOOM = 20.0
     box_fn = _extract_js_function(html, "_computeViewerPageBox")
     grid_fn = _extract_js_function(html, "_getMultiGridDims")
     js_probe = f"""
-      const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 6.0;
+      const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 20.0;
       let _multiPageCount = 4, compareDoc = null;
       global.document = {{
         getElementById(id) {{
@@ -337,20 +339,23 @@ def lock_12_view_modes_two_page_130_continuous_and_multi_4_12() -> str:
       const pA4 = {{ width_pt: 595.28, height_pt: 841.89 }};
       const b130 = _computeViewerPageBox({{ zoom: 1.3, viewMode: "two" }}, pA4, "two");
       const b131 = _computeViewerPageBox({{ zoom: 1.31, viewMode: "two" }}, pA4, "two");
-      const b600 = _computeViewerPageBox({{ zoom: 6.0, viewMode: "two" }}, pA4, "two");
+      const b1500 = _computeViewerPageBox({{ zoom: 15.0, viewMode: "two" }}, pA4, "two");
+      const b2000 = _computeViewerPageBox({{ zoom: 20.0, viewMode: "two" }}, pA4, "two");
       if (b130.wPx > Math.floor(b130.colW)) throw new Error("Two-page 130% overflowed colW: " + JSON.stringify(b130));
       if (b131.wPx < b130.wPx || (b131.wPx - b130.wPx) > 12) throw new Error("Jump cliff between 130% and 131%: " + b130.wPx + " -> " + b131.wPx);
-      if (b600.wPx <= b131.wPx * 3) throw new Error("600% zoom failed to scale up: " + b600.wPx);
-      console.log("OK:" + b130.wPx + "->" + b131.wPx + "->" + b600.wPx);
+      if (b1500.wPx <= b131.wPx * 8 || b2000.wPx <= b1500.wPx) throw new Error("1500%-2000% zoom failed to scale up: " + b1500.wPx + " -> " + b2000.wPx);
+      console.log("OK:" + b130.wPx + "->" + b131.wPx + "->" + b1500.wPx + "->" + b2000.wPx);
     """
     out = _run_node(js_probe)
     assert out.startswith("OK:"), out
-    return f"Cuộn / Hai trang 130% ({out}) / Đa trang [4,6,8,10,12] locked"
+    return f"Cuộn / Hai trang 130%->2000% ({out}) / Đa trang [4,6,8,10,12] locked"
 
 
 def lock_13_cad_mmb_pan_safe_center_focal_zoom_and_12page_hd() -> str:
     html = app_mod.HTML_TEMPLATE
-    assert "MIN_PDF_ZOOM = 0.25" in html and "MAX_PDF_ZOOM = 6.0" in html, "Zoom range 0.25..6.0 missing"
+    assert "MIN_PDF_ZOOM = 0.25" in html and "MAX_PDF_ZOOM = 20.0" in html, "Zoom range 0.25..20.0 (2000%) missing"
+    assert '<option value="15">1500%</option>' in html and '<option value="20">2000%</option>' in html, "1500%/2000% zoom options missing"
+    assert "_applyVectorClipToContainer" in html and "/page_clip/" in html, "2000% Vector ROI clip lens missing"
     assert "justify-content: safe center" in html, "CSS safe center required to prevent left-edge clipping when zoomed"
     assert 'id="btnCadWheelZoom"' in html and "toggleCadWheelZoomMode" in html
     assert "_stagePanState" in html and "const isMiddleBtn = (e.button === 1);" in html
@@ -359,7 +364,7 @@ def lock_13_cad_mmb_pan_safe_center_focal_zoom_and_12page_hd() -> str:
     run_hd_fn = _extract_js_function(html, "_runHdZoomSharpenNow")
     assert "return false;" in upg_fn and "return true;" in upg_fn, "_upgradeImgToHdSilently must return boolean so multi-page HD loop never starves pages 5-12"
     assert "if (_upgradeImgToHdSilently(" in run_hd_fn, "_runHdZoomSharpenNow must only increment upgraded count on actual upgrades"
-    return "0ms MMB pan + safe center + 600% focal zoom + 12-page 4K HD sharpen locked"
+    return "0ms MMB pan + safe center + 2000% Vector ROI focal zoom + 12-page 4K HD sharpen locked"
 
 
 def lock_14_unified_360dpi_cache_and_rotated_page_coords() -> str:
@@ -389,7 +394,8 @@ def lock_16_deskew_original_print_and_presentation() -> str:
     assert 'comments_mode: "doc_only"' in pr_fn and "annotations: {}" in pr_fn
     assert 'id="prCommentsMode"' not in html, "Print modal must default to original content without annotation print dropdown"
     assert "startPresentation" in html and "exitPresentation" in html and "_guardPresentationOverlayMouse" in html
-    return "Auto-deskew + original-content print + F5 presentation locked"
+    assert 'class="tf-present-card"' in html and "togglePresentLaser" in html and "togglePresentInk" in html and "setPresentAutoPlay" in html
+    return "0.05° Vector Auto-deskew + original-content print + Pro PDF Presenter in Quick Tray locked"
 
 
 def lock_17_kb_to_mb_and_space_clean_filenames() -> str:
@@ -450,15 +456,20 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         must_translate.extend(entry["items"])
     must_translate.extend([
         "4 trang", "6 trang", "8 trang", "10 trang", "12 trang",
-        "17 phiên bản",
-        "Các phiên bản cập nhật trước đó (16)",
+        "18 phiên bản",
+        "Các phiên bản cập nhật trước đó (17)",
         "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!",
         "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo",
         "Giao diện: Dark 2026 (Đổi)",
         "Xóa sạch toàn bộ siêu dữ liệu ẩn khỏi tệp PDF này?",
-        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.0",
+        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.1",
         "Bo góc mượt Squircle",
         "Bản vẽ",
+        "Thu ẩn thanh Trang thu nhỏ sang mép phải",
+        "Trình chiếu PDF từ đầu",
+        "Tự chạy: 5s",
+        "Làm phẳng trang",
+        "Bật / Tắt Toàn màn hình (F11)",
     ])
 
     payload_json = json.dumps({
@@ -609,30 +620,98 @@ def lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo() -> str:
     return f"{len(defined_symbols)} optical SVG icons + 512px squircle RGBA logo + halo-free decontamination"
 
 
+def lock_24_cryptographic_signed_features_and_v551_upgrades() -> str:
+    sys.path.insert(0, str(ROOT_DIR / "verify"))
+    import sign_completed_features as sign_mod
+
+    groups, count, seal_short = sign_mod.verify_manifest()
+    assert groups >= 10 and count >= 80, f"Expected >=80 signed symbols across >=10 groups, got {count}/{groups}"
+
+    # Mutation proof: verify_manifest MUST reject a tampered signature manifest!
+    orig_data = json.loads(sign_mod.MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+    tampered_data = json.loads(json.dumps(orig_data))
+    tampered_data["records"][0]["sha256"] = "0" * 64
+    tmp_manifest = pathlib.Path(tempfile.gettempdir()) / f"rinpdf_tamper_{uuid.uuid4().hex}.json"
+    try:
+        tmp_manifest.write_text(json.dumps(tampered_data), encoding="utf-8")
+        caught = False
+        try:
+            sign_mod.verify_manifest(tmp_manifest)
+        except AssertionError:
+            caught = True
+        assert caught, "sign_completed_features.verify_manifest failed to detect tampered SHA-256!"
+    finally:
+        tmp_manifest.unlink(missing_ok=True)
+
+    # Verify v5.5.1 CAD-margin protection in straighten_and_flatten_page_image (inner CAD border on white paper MUST NOT perspective-crop!)
+    import cv2
+    import numpy as np
+    from PIL import Image
+    cad_im = np.full((900, 640, 3), 252, dtype=np.uint8)
+    cv2.rectangle(cad_im, (48, 52), (592, 848), (22, 22, 22), 3)
+    cv2.line(cad_im, (48, 760), (592, 760), (25, 25, 25), 2)
+    m_rot = cv2.getRotationMatrix2D((320, 450), 2.2, 1.0)
+    cad_tilted = cv2.warpAffine(cad_im, m_rot, (640, 900), borderValue=(252, 252, 252))
+    jpg_out, rep = app_mod.straighten_and_flatten_page_image(Image.fromarray(cad_tilted), mode="auto_full")
+    assert rep.get("warped") is False, f"CAD drawing border on white paper must NOT be perspective-cropped: {rep}"
+    assert abs(float(rep.get("angle_deg", 0.0)) + 2.2) <= 0.15, f"Expected -2.2° CAD skew compensation, got {rep}"
+    pil_out = Image.open(io.BytesIO(jpg_out))
+    assert pil_out.size == (640, 900)
+    assert abs(app_mod._estimate_skew_angle(np.array(pil_out))) <= 0.08, "Residual skew after CAD flatten must be ~0.00°"
+
+    # Verify /api/win/theme, /api/win/fullscreen, /api/doc/<id>/page_clip/0 & /api/doc/<id>/detect_page_quad/0
+    import fitz
+    with tempfile.TemporaryDirectory() as td:
+        p_pdf = pathlib.Path(td) / "cad_clip_test.pdf"
+        d = fitz.open()
+        pg = d.new_page(width=595.28, height=841.89)
+        pg.insert_text((72, 120), "RinPDF v5.5.1 2000% Vector ROI Clip Check", fontsize=14)
+        d.save(str(p_pdf))
+        d.close()
+        with app_mod.app.test_client() as tc:
+            st = tc.get("/api/status").get_json()
+            assert "is_native_webview" in st
+            assert tc.post("/api/win/theme", json={"theme": "dark", "is_dark": True}).status_code == 200
+            assert tc.post("/api/win/fullscreen", json={"action": "status"}).status_code == 200
+            op = tc.post("/api/doc/open_path", json={"path": str(p_pdf)}).get_json()
+            assert op.get("success"), op
+            doc_id = op["doc_id"]
+            try:
+                rc = tc.get(f"/api/doc/{doc_id}/page_clip/0?nx0=0.05&ny0=0.05&nx1=0.35&ny1=0.25&scale=15")
+                assert rc.status_code == 200 and rc.data[:4] == b"\x89PNG", f"page_clip failed: {rc.status_code}"
+                rq = tc.get(f"/api/doc/{doc_id}/detect_page_quad/0").get_json()
+                assert rq.get("success") and len(rq.get("corners") or []) == 4, f"detect_page_quad failed: {rq}"
+            finally:
+                tc.post(f"/api/doc/{doc_id}/close")
+
+    return f"{count} signed symbols sealed ({seal_short}) + CAD-safe flatten + 2000% clip + DWM/Fullscreen APIs"
+
+
 LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-01 Version Parity (11 Release Targets)", lock_01_version_parity),
     ("LOCK-02 Brand, Author, Zero #000000 & Zero Secrets", lock_02_brand_author_no_pure_black_no_secrets),
-    ("LOCK-03 Complete 17-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
+    ("LOCK-03 Complete 18-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
     ("LOCK-04 Frozen python311.dll + 5 VC++ DLLs + Inno UIPI", lock_04_frozen_python311_vcpp_and_inno_uipi),
     ("LOCK-05 Direct PDF Open, 18s Cold-Start & RGBA Logo", lock_05_direct_open_coldstart_and_tray_logo),
     ("LOCK-06 Safe Update Cleanup (%LOCALAPPDATA% Protected)", lock_06_safe_update_cleanup_preserves_local_install),
     ("LOCK-07 39 Silent Background Realtime Engines", lock_07_silent_39_realtime_engines),
     ("LOCK-08 Command Ribbon + TDI + Pin Offset + Compact Flyout", lock_08_ribbon_tdi_pin_offset_and_compact_flyout),
     ("LOCK-09 Auto-Hide All-Tools Drawer on PDF Open", lock_09_auto_hide_all_tools_drawer_on_pdf_open),
-    ("LOCK-10 Narrow Left Doc Rail & Bottom-Right Utility Tray", lock_10_narrow_left_doc_rail_and_bottom_right_tray),
+    ("LOCK-10 Compact 92px Doc Rail, Collapsible Right Thumbs & Tray", lock_10_narrow_left_doc_rail_and_bottom_right_tray),
     ("LOCK-11 Right Thumbnails Compact & Context Rotate/Deskew/Flatten", lock_11_right_thumbnails_compact_and_context_actions),
-    ("LOCK-12 View Modes (Cuộn / Hai trang 130% Smooth / Đa trang 4-12)", lock_12_view_modes_two_page_130_continuous_and_multi_4_12),
-    ("LOCK-13 0ms MMB CAD Pan + Safe Center + 600% Focal Zoom + 12p HD", lock_13_cad_mmb_pan_safe_center_focal_zoom_and_12page_hd),
+    ("LOCK-12 View Modes (Cuộn / Hai trang 130%->2000% / Đa trang 4-12)", lock_12_view_modes_two_page_130_continuous_and_multi_4_12),
+    ("LOCK-13 0ms MMB CAD Pan + Safe Center + 2000% ROI Zoom + 12p HD", lock_13_cad_mmb_pan_safe_center_focal_zoom_and_12page_hd),
     ("LOCK-14 Unified 360 DPI Render Cache & Rotated-Page Coords", lock_14_unified_360dpi_cache_and_rotated_page_coords),
     ("LOCK-15 Alt+F4 Thorough App Exit & Overlay Teardown", lock_15_alt_f4_exit_and_overlay_teardown),
-    ("LOCK-16 Auto-Deskew, Original-Content Print & F5 Presentation", lock_16_deskew_original_print_and_presentation),
+    ("LOCK-16 0.05° Vector Deskew, Original Print & Pro Presenter", lock_16_deskew_original_print_and_presentation),
     ("LOCK-17 Auto KB->MB & Space-Clean Filenames (No '_')", lock_17_kb_to_mb_and_space_clean_filenames),
     ("LOCK-18 Smart Compression Target Bands & TOC Preservation", lock_18_smart_compression_bands_and_toc_preservation),
     ("LOCK-19 Localhost DNS-Rebinding, CSRF, Thumbprint & Zip-Slip Guard", lock_19_localhost_csrf_thumbprint_and_zip_slip_security),
-    ("LOCK-20 Complete Bilingual VI<->EN & 17-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
+    ("LOCK-20 Complete Bilingual VI<->EN & 18-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
     ("LOCK-21 Windows .bat & PowerShell 5.1 Compatibility", lock_21_windows_bat_ps1_safety),
     ("LOCK-22 Unique DOM IDs & Embedded JS AST Syntax", lock_22_html_unique_dom_ids_and_js_syntax),
     ("LOCK-23 Liquid Glass Optical Tokens, SVG Icons & Squircle Logo", lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo),
+    ("LOCK-24 Cryptographic Feature Sign-Lock (84 Symbols) & v5.5.1", lock_24_cryptographic_signed_features_and_v551_upgrades),
 ]
 
 

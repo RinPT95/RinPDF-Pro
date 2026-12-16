@@ -512,11 +512,11 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertFalse(dummy_old.exists())
         self.assertGreaterEqual(r_cln.get("removed_count", 0), 1)
 
-        # 4. v5.5.0 Liquid Glass UI, 17-Version Changelog & Repo invariants
-        self.assertEqual(app_mod.APP_VERSION, "5.5.0 Pro")
+        # 4. v5.5.1 Liquid Glass UI, DWM TitleBar/Fullscreen, 2000% Vector ROI Zoom, 18-Version Changelog & Repo invariants
+        self.assertEqual(app_mod.APP_VERSION, "5.5.1 Pro")
         self.assertEqual(app_mod.GITHUB_REPO, "RinPDF-Pro")
-        self.assertEqual(len(app_mod.APP_CHANGELOG), 17)
-        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.0 Pro")
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 18)
+        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.1 Pro")
         self.assertEqual(app_mod.APP_CHANGELOG[-1]["version"], "v1.0.0 Pro")
         self.assertIn("v3.9.0 Pro", [c["version"] for c in app_mod.APP_CHANGELOG])
         html = app_mod.HTML_TEMPLATE
@@ -540,10 +540,16 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn('id="aboutAppBrandTitle"', html)
         self.assertIn("function deskewSinglePageQuick(", html)
         self.assertIn('id="btnCadWheelZoom"', html)
-        self.assertIn("MAX_PDF_ZOOM = 6.0", html)
+        self.assertIn("MAX_PDF_ZOOM = 20.0", html)
         self.assertIn("function toggleCadWheelZoomMode(", html)
         self.assertIn("_stagePanState", html)
         self.assertIn('<option value="6">600%</option>', html)
+        self.assertIn('<option value="15">1500%</option>', html)
+        self.assertIn('<option value="20">2000%</option>', html)
+        self.assertIn('id="btnCollapseRightThumbs"', html)
+        self.assertIn('id="rightThumbsExpandTab"', html)
+        self.assertIn('class="tf-present-card"', html)
+        self.assertIn('id="presentInkCanvas"', html)
         self.assertIn('id="appRibbon"', html)
         self.assertIn('id="ribbonTabs"', html)
         self.assertIn('id="btnRibbonHome"', html)
@@ -559,7 +565,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn('id="rightThumbsPanel"', html)
         self.assertIn('id="ocrInlineQuickBar"', html)
 
-        # 5. Tự động quy đổi KB -> MB & chuẩn hóa tên tệp khoảng trống (không dấu '_') + 39 động cơ chạy ngầm + bảo mật Host/Origin
+        # 5. Tự động quy đổi KB -> MB & chuẩn hóa tên tệp khoảng trống (không dấu '_') + 39 động cơ chạy ngầm + bảo mật Host/Origin + API v5.5.1
         self.assertEqual(app_mod.format_file_size_kb(512.0), "512 KB")
         self.assertEqual(app_mod.format_file_size_kb(1023.8), "1 MB")
         self.assertEqual(app_mod.format_file_size_kb(85634.0), "83.63 MB")
@@ -567,7 +573,12 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertEqual(app_mod.safe_filename("Ho_so_1_DaSua.pdf"), "Ho so 1 DaSua.pdf")
         self.assertNotIn("_", app_mod.unique_output_path("Bao_cao_test_compressed.pdf").name)
         st_res = self.client.get("/api/status").get_json()
+        self.assertIn("is_native_webview", st_res)
         self.assertGreaterEqual(len(st_res.get("engines") or {}), 39)
+        r_th = self.client.post("/api/win/theme", json={"theme": "dark", "is_dark": True}).get_json()
+        self.assertTrue(r_th.get("success") and r_th.get("is_dark") is True)
+        r_fs = self.client.post("/api/win/fullscreen", json={"action": "status"}).get_json()
+        self.assertTrue("native" in r_fs and "on" in r_fs, msg=str(r_fs))
         self.assertEqual(self.client.get("/api/status", headers={"Host": "evil.example.com"}).status_code, 403)
         self.assertEqual(self.client.post("/api/system/gc_cleanup", headers={"Origin": "https://evil.example.com"}).status_code, 403)
 
@@ -578,7 +589,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn("WindowsApps", ps_helper)
         for bat_name in ("CHAY_THU_RINPDF_1CLICK.bat", "BUILD_SETUP_1CLICK.bat", "BUILD_PORTABLE_EXE.bat"):
             bat_txt = (repo_root / bat_name).read_text(encoding="utf-8-sig")
-            self.assertIn("v5.5.0", bat_txt, msg=bat_name)
+            self.assertIn("v5.5.1", bat_txt, msg=bat_name)
             self.assertIn(r"tools\ensure_python.ps1", bat_txt, msg=bat_name)
             self.assertNotIn("where python", bat_txt, msg=bat_name)
 

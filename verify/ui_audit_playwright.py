@@ -409,8 +409,8 @@ def main() -> None:
                 assert v540_cont_proof["drawerHidden"] is True and v540_cont_proof["toolsHidden"] is True, (
                     f"Expected tool drawers hidden on file open: {v540_cont_proof}"
                 )
-                assert 118 <= v540_cont_proof["docRailW"] <= 130, (
-                    f"Expected narrowed .doc-rail width ~124px (narrowed by 1-2cm), got: {v540_cont_proof}"
+                assert 86 <= v540_cont_proof["docRailW"] <= 98, (
+                    f"Expected ultra-compact .doc-rail width ~92px on PDF view, got: {v540_cont_proof}"
                 )
                 assert (not v540_cont_proof["hasVmSingle"]) and (not v540_cont_proof["hasVmFour"]) and v540_cont_proof["hasVmMulti"], (
                     f"Expected vm_single/vm_four removed and vm_multi/rbv_multi present: {v540_cont_proof}"
@@ -420,6 +420,51 @@ def main() -> None:
                     f"Right thumbnail panel invalid in continuous mode: {v540_cont_proof}"
                 )
                 assert 180 <= v540_cont_proof["rtpWidth"] <= 215, f"Unexpected normal right thumbs width: {v540_cont_proof}"
+
+                # v5.5.1 Live Proof: Collapsible Right Thumbnails (#btnCollapseRightThumbs -> #rightThumbsExpandTab), 1500% Vector ROI Zoom, & Quick Tray PDF Presenter
+                v551_live_proof = page.evaluate(
+                    """async () => {
+                      const stageBefore = document.getElementById('stageWrap').getBoundingClientRect().width;
+                      toggleRightThumbs(true);
+                      await new Promise(r => requestAnimationFrame(() => r()));
+                      const rtpEl = document.getElementById('rightThumbsPanel');
+                      const rtpHidden = rtpEl.classList.contains('rtp-collapsed') || rtpEl.classList.contains('hidden') || Math.round(rtpEl.getBoundingClientRect().width) === 0;
+                      const expTab = document.getElementById('rightThumbsExpandTab');
+                      const expTabVis = !!expTab && !expTab.classList.contains('hidden') && getComputedStyle(expTab).display !== 'none';
+                      const stageCollapsed = document.getElementById('stageWrap').getBoundingClientRect().width;
+                      toggleRightThumbs(false);
+                      await new Promise(r => requestAnimationFrame(() => r()));
+                      const rtpRestored = Math.round(rtpEl.getBoundingClientRect().width) >= 170;
+
+                      setZoomValue(15.0);
+                      const z15 = getDoc().zoom;
+                      _runHdZoomSharpenNow();
+                      await new Promise(r => setTimeout(r, 260));
+                      const hasClipTile = !!document.querySelector('#multiViewWrap .rin-hd-clip-tile');
+                      setZoomValue(1.0);
+
+                      toggleTrayFlyout();
+                      const trayOpen = document.getElementById('trayFlyoutPanel').classList.contains('open');
+                      const hasTrayPresentCard = !!document.querySelector('#trayFlyoutPanel .tf-present-card');
+                      toggleTrayFlyout();
+
+                      return {
+                        rtpHidden, expTabVis, rtpRestored,
+                        stageGrewOnCollapse: stageCollapsed >= stageBefore + 140,
+                        z15, hasClipTile, trayOpen, hasTrayPresentCard
+                      };
+                    }"""
+                )
+                assert (
+                    v551_live_proof["rtpHidden"]
+                    and v551_live_proof["expTabVis"]
+                    and v551_live_proof["rtpRestored"]
+                    and v551_live_proof["stageGrewOnCollapse"]
+                    and abs(v551_live_proof["z15"] - 15.0) < 0.01
+                    and v551_live_proof["hasClipTile"]
+                    and v551_live_proof["trayOpen"]
+                    and v551_live_proof["hasTrayPresentCard"]
+                ), f"v5.5.1 live collapsible right-thumbs / 1500% Vector ROI / Quick Tray Presenter check failed: {v551_live_proof}"
 
                 # v5.4.1 Regression Check A: Going to Trang chủ shows Tất cả công cụ, switching back to open PDF MUST auto-hide Tất cả công cụ!
                 cur_doc_for_home_check = page.evaluate("activeDocId")
@@ -961,7 +1006,7 @@ def main() -> None:
                 step_metrics.append(_check_dom_health(page, s4.stem))
                 page.evaluate("setPaperMode('orig'); toggleCommentsPanel();")
 
-                # 7. About & Update History Modal (`RinPDF V5.5.0 Pro` brand title visible + full 17-version unclipped history + Liquid Glass optics)
+                # 7. About & Update History Modal (`RinPDF V5.5.1 Pro` brand title visible + full 18-version unclipped history + Liquid Glass optics)
                 page.evaluate("openAboutModal()")
                 page.wait_for_selector("#appModal.open", timeout=5000)
                 page.wait_for_timeout(250)
@@ -986,7 +1031,7 @@ def main() -> None:
                         brandVisible: !!brand && getComputedStyle(brand).display !== 'none' && brRect.width > 120 && brRect.height >= 18,
                         brandText: txt,
                         startsWithRinPDF: txt.startsWith('RinPDF'),
-                        hasV550: txt.includes('V5.5.0 Pro'),
+                        hasV551: txt.includes('V5.5.1 Pro'),
                         detailsOpen: !!det && det.open === true,
                         changelogCardCount: cards.length,
                         hasV390: bodyTxt.includes('v3.9.0 Pro'),
@@ -1000,15 +1045,15 @@ def main() -> None:
                 assert (
                     about_proof["brandVisible"]
                     and about_proof["startsWithRinPDF"]
-                    and about_proof["hasV550"]
+                    and about_proof["hasV551"]
                     and about_proof["detailsOpen"]
-                    and about_proof["changelogCardCount"] == 17
+                    and about_proof["changelogCardCount"] == 18
                     and about_proof["hasV390"]
                     and about_proof["hasV100"]
                     and about_proof["modalHasOpticalBlur"]
                     and about_proof["floatBarHasOpticalBlur"]
                     and about_proof["concentricMenuGeometry"]
-                ), f"About modal brand title, 17-version changelog, or Liquid Glass optical check failed: {about_proof}"
+                ), f"About modal brand title, 18-version changelog, or Liquid Glass optical check failed: {about_proof}"
                 s7 = SCREENSHOT_DIR / "07_about_concise_changelog_1440x900.png"
                 page.screenshot(path=str(s7))
                 screenshots_taken.append(s7.name)

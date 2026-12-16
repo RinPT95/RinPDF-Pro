@@ -700,7 +700,7 @@ def prop_b9_i18n_cad_zoom_and_security_locks(plant_zoom_cliff_bug: bool = False)
     if plant_zoom_cliff_bug:
         box_fn = box_fn.replace("(Math.floor(colW) - 0.01) / 1.3", "baseFitW * 1.45")
     probe = f"""
-      const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 6.0;
+      const MIN_PDF_ZOOM = 0.25, MAX_PDF_ZOOM = 20.0;
       const _I18N_LETTER_RE = /\\p{{L}}/u;
       const _I18N_ALNUM_HEAD_RE = /[\\p{{L}}\\p{{N}}]/u;
       const _I18N_TAIL_RE = /[\\p{{L}}\\p{{N}})\\]}}"'\x25»]/u;

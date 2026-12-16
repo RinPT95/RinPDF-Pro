@@ -1,0 +1,598 @@
+{
+  "schema": "rinpdf.completed-feature-signlock.v1",
+  "signed_app_version": "5.5.1 Pro",
+  "algorithm": "AST/JS-Canonical-SHA256 + HMAC-SHA256",
+  "group_count": 10,
+  "locked_symbol_count": 84,
+  "manifest_seal_hmac_sha256": "763ffa24ceab3ba809805f2b986df7e707cac5d1ec2fb0eed163308c2eeea5fc",
+  "records": [
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "_win_resolve_dark_theme",
+      "sha256": "8e44b59c5a9b442ab47f7249e7aa07ee05247ac308ab5d2209caafff3ab57acd",
+      "signature_hmac_sha256": "12eaaf508a046443a619a55092f1b080c3d2d17e5c579e28a045450bce7fa0c8"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "_win_apply_dwm_titlebar_theme",
+      "sha256": "0259c9ceed7514a8aee4f9d8f647f6220a70f3cf025c872a5183af68f2260e4a",
+      "signature_hmac_sha256": "f9bf90bf5e5223c1e5fd7c62e366c2b90c6dd61cd09cae5731fb1b6d85b7d27d"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "_win_sync_all_rinpdf_titlebars",
+      "sha256": "a2d016d98524331dfa366377d248ffa916581a4a0638fedc6579d8d7f85e1ce0",
+      "signature_hmac_sha256": "d93b9ad2ac2ce82e763a7a45d1019c7ef33b82fde5c9cf9be06fba7033b97fe0"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "_win_set_hwnd_fullscreen",
+      "sha256": "adcf40c14b49e19ad529c3c9a9064c05995189e478247900c7ed6d6e5c5e7960",
+      "signature_hmac_sha256": "b5a79514e456bbd664e935d74c62986d4f069551abc3ebb846dd332c04196829"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "api_win_theme",
+      "sha256": "afd8c9fe69d15689b50fc0976f063a6489c397c108b378cb64e48d2dc798d002",
+      "signature_hmac_sha256": "ee051961900184fca9c64f940bc028b387b440c015145bb196f18541117f2d58"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "py",
+      "symbol": "api_win_fullscreen",
+      "sha256": "cbd8fd2077de33e46f3266170b14dc494362fcf24f869aa18f9866366f0e0466",
+      "signature_hmac_sha256": "7e33f87b95cb0bc84fc1f54388b53e1d00c20d03862709c20c4ed52c03814c86"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "js",
+      "symbol": "applyTheme",
+      "sha256": "100bfd3ff729880742f69bb931832e240a4e71e549f3c0108155188d16a82b26",
+      "signature_hmac_sha256": "95b832b18a88194d5570dadafd264d59cd6e417b5b4ec34fa0aada3f87e83222"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "js",
+      "symbol": "_setNativeWindowFullscreen",
+      "sha256": "f3c95fc3fb5a822eddd7fd920f0f6c12c8ba015c03c31711d19cd4ea16071f82",
+      "signature_hmac_sha256": "0285ae5fd52e06b9d37f8778b6a1f68c16faf0c02893ba75b34572c5dc7bd5d6"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "js",
+      "symbol": "_syncFullscreenUi",
+      "sha256": "f040c0ec4d7847ba116819d727b144fd3ca9c3da878d2622decbe2c87522af5e",
+      "signature_hmac_sha256": "3f00dcd6c8fbf795490feabf229691d20825067ca842c3e4d435b59042634f58"
+    },
+    {
+      "group": "01_win_dwm_titlebar_and_native_fullscreen",
+      "kind": "js",
+      "symbol": "toggleFullscreen",
+      "sha256": "446275910a182b2566f93ee5244cafc86059b2688bbbef3938aafe5027792e03",
+      "signature_hmac_sha256": "731bdfbd3f35c25d740ac0280ccc2616f93d434072acbfea3159a467ec16bb90"
+    },
+    {
+      "group": "02_direct_open_coldstart_inno_and_safe_cleanup",
+      "kind": "py",
+      "symbol": "_resolve_cli_pdf_arg",
+      "sha256": "487b324d9e048ba2083ad580530048141f0284c4ed96cf109c21b6d7b6f2f921",
+      "signature_hmac_sha256": "f2a4f0e49ba4d83d8b8ad7078d8308dc6583c1b2ae6f0747bf19fa5936a04977"
+    },
+    {
+      "group": "02_direct_open_coldstart_inno_and_safe_cleanup",
+      "kind": "py",
+      "symbol": "_try_forward_to_running_instance",
+      "sha256": "44a6b78602bd603a8a150d33d4e12bff1edec414c02433fb1ef3275fc822e9cd",
+      "signature_hmac_sha256": "ea16bcf1aaef2cde06c5bbff464cfa7c6e4d1017af483df9f2c7d9c2faddd7a2"
+    },
+    {
+      "group": "02_direct_open_coldstart_inno_and_safe_cleanup",
+      "kind": "py",
+      "symbol": "_is_valid_frozen_rinpdf_exe",
+      "sha256": "d22d994405dae78307b8e5a846ad5c657858da884bc0cee13ce380d00afda399",
+      "signature_hmac_sha256": "c809e24f7c7e0d1255b5ceb4c23686a38849a418f611438dd6633d1394695710"
+    },
+    {
+      "group": "02_direct_open_coldstart_inno_and_safe_cleanup",
+      "kind": "py",
+      "symbol": "cleanup_old_update_artifacts",
+      "sha256": "6b5531eee6fb7d100e15a13a163885baf27e15a425999ec8279e43d1cee98e3b",
+      "signature_hmac_sha256": "dd7aad61cf8f1d0188b1c31a604c4a7c034522f64e9c59c2c7a6443b15c7f201"
+    },
+    {
+      "group": "02_direct_open_coldstart_inno_and_safe_cleanup",
+      "kind": "py",
+      "symbol": "generate_inno_setup_script",
+      "sha256": "20fc27dab2097714f97286e12b762c14e2eeaef0034a9cd7a3aa969eb44c716c",
+      "signature_hmac_sha256": "a6ebd3f649b66f3705a5f32e95bd08cf32171af55f2929426c2b019117ab2c15"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "switchDocTab",
+      "sha256": "50249baad5fbfd4bfad8e1fc3febd182657d3ef93eec4db06801dae8959a1258",
+      "signature_hmac_sha256": "d18f28c251098547a1543dec54fe0b32cb2cdf2ecfceb9ba43859072c9251719"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "_setLeftToolDrawerVisible",
+      "sha256": "8cf78f68e39ab53656e11082d3b1c30707e93fdb378e5adb675df01c7221952d",
+      "signature_hmac_sha256": "02c534df864bd6d78c2f7be5b302f87712d9ac74f913cd46a0253b8190f8a516"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "toggleRibbonPin",
+      "sha256": "e552d94ec804aa886914a65cde8da3c35cac50dd67f8289f0568131d672196fc",
+      "signature_hmac_sha256": "3d0ddaa1f7a11352dc6f6f32a3bdf6060a1a106d910cad622fb40481926b2a4e"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "toggleRibbonCollapsed",
+      "sha256": "3a14153409f6f7e5d88e1b7329d58cccac13c2e804fc2828742aee4294fe6c75",
+      "signature_hmac_sha256": "ccccaf58cea3ada17c7e8dfa5f89152dfabc3c261f3f0464f738c745b1cfd84f"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "toggleRightThumbs",
+      "sha256": "b8e5281b539a9b54408fc2c25d0fae0c564f5c594fdce9204b9b209aa1142f4c",
+      "signature_hmac_sha256": "bb2e0f179825b3c53ae17b04090e300ac9814c4bf324557d5cc05f3dea7a2a0a"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "_syncRightThumbsExpandTab",
+      "sha256": "8e434dc7f26e1db1fc4aab46196169e5fad4158707da88553a2645b57808b03b",
+      "signature_hmac_sha256": "057feba548e1a6264212f6c513c5a4c3d7778162b4959f872dfc4ae671aa0b6d"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "openThumbContextMenu",
+      "sha256": "576e9c0826875f48828650f315b107415244247149adbd40233752677c21220a",
+      "signature_hmac_sha256": "33e49282545bc2a855094a859029199e3c5973df5271d2f2b3995d746b9b88de"
+    },
+    {
+      "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
+      "kind": "js",
+      "symbol": "orgRotateSelected",
+      "sha256": "e3ff5efc70c80c0f6a7a444432ee6e26814b744170a0f7ca1aa72592c7a5974a",
+      "signature_hmac_sha256": "858b9dbfbada64607a851ac3abb263f3373b963050441ae4c00452fd111a440a"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "py",
+      "symbol": "_compute_effective_render_dpi",
+      "sha256": "d563b12706d244fb05a59b7db25af3111e805704276ce453969080a09c1f51af",
+      "signature_hmac_sha256": "7a465296b1918edb06b9a5e44080512c0156200e43bfbfd2a42c9d76ada38e43"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "py",
+      "symbol": "api_doc_render_page_clip",
+      "sha256": "bfe42e4115465cb1f9cae31d89458983cfffdf2d02b2f1c034c5e16e3c57649c",
+      "signature_hmac_sha256": "38cce4889dbe7b0e782ba9b26b7e60b0a25929e63e4f43d8a2898bdfdf397f6e"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_computeViewerPageBox",
+      "sha256": "bca7d8dccf55ef764da579464d6d98848d462f2d7e1653bccfef99f4cd29ee81",
+      "signature_hmac_sha256": "19a5085534b402d4a6b7c1512fd0f61c5bbe1d5b5056d1fec918e52d2a3876e9"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_getMultiGridDims",
+      "sha256": "1613c7c0d30343d7b2884a38c8babe07bfb564d69a6efe2e3ad3100a6c597c2c",
+      "signature_hmac_sha256": "5e3c798ce98b1c80dd686003c2720e367f55ee65458e0ba149ba7e3a917189b5"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "changeZoom",
+      "sha256": "bc2e9da7e2c8ba49c84b1953089729169cc552eea9bf9cb6a735cbc0a5fc50bc",
+      "signature_hmac_sha256": "0814a6ef6b5a054135328edb70ad3128f55ced4181987dceb63237c90b50f60d"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "setZoomValue",
+      "sha256": "e861c768060430e482994291752a010cb8993d5f38cfbc59558854c0de3a8a85",
+      "signature_hmac_sha256": "71a7fd300012e907af5c82fa88bf5989a070f57780038ee99abe3132f1eaf81c"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "toggleCadWheelZoomMode",
+      "sha256": "21a7e65c4f6738ca084c87151934f9cc241c64974b78ccf820dbdfe23d1332ff",
+      "signature_hmac_sha256": "865d13952da19ef4e77f350af9a3f8923eb2f0ebd5f0457937cab7faaa217c13"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_upgradeImgToHdSilently",
+      "sha256": "438f2fb864340fd6071e27174daab0fa5a5f7aa71dab02ad9e636dc50908d4b6",
+      "signature_hmac_sha256": "e40aedcfcee6f87e7af9f8d4f117f321a3b792a172292508dad043c2de39921f"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_runHdZoomSharpenNow",
+      "sha256": "e33bc5e7f3fc15974636bc454333c8239f7074ddcbf3ba31fb473aa2f99727ad",
+      "signature_hmac_sha256": "aa926af872d962c84c7212194de035d1658bcefc9a923df0c8ec9773b38316c5"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_clearAllVectorClipTiles",
+      "sha256": "bba352cb19a2dbd91bf8445059c187bbc67a115104769769edf75f0b05bd8901",
+      "signature_hmac_sha256": "dbdc2fc8242ad2a14d9db511e00da6f8b227060e39ac4dbbe082ecfa41fc856b"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "_applyVectorClipToContainer",
+      "sha256": "3f25b7b4fdda3af093e3e5a13246f7ff3c67a14b44d2f9bb3ed0691f71d8056c",
+      "signature_hmac_sha256": "b5487756ff14f0b9a544bae62e988f8052fcc58787147b1fca0e349751085288"
+    },
+    {
+      "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
+      "kind": "js",
+      "symbol": "renderMultiPageView",
+      "sha256": "534d8eded6083161fadea08009a5033908fdf7b9d87a24bac846b5eed20d8df7",
+      "signature_hmac_sha256": "eae0a15c53bbed738aa04b98f898f916d8db5832651af75864d14a0000cdd61a"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "startPresentation",
+      "sha256": "15089fa45b25b13a76a388a12a82771dfa8fbd07628b1ff343fb3bf46d959f79",
+      "signature_hmac_sha256": "7d321913ecf442d190c674a8eb2d790152017f8b055686e92cafe60f8dc3bf35"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "exitPresentation",
+      "sha256": "bbb39b55c9727ef5de455d1ed522ea324825ba533419a3742677caeef3d98a3f",
+      "signature_hmac_sha256": "5cf83373dd0cb780d7152ca02aca92c554a420e7d07880543e8b4c75c085975f"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "presentGo",
+      "sha256": "cfb5c3fe51b0285aeb5ca8bcd8939f925c986b4ac58919fa082a0ddb41308ef3",
+      "signature_hmac_sha256": "c93129e90d33653b671bb7badde6c71dbbc92f1f2c1b6d3866a72514e9201a7d"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "presentStep",
+      "sha256": "d3bb118fff76836c35c405f7f3139b1b36df94098bc47c4243cf7f46a130690b",
+      "signature_hmac_sha256": "74aea866e1b7af34ebd24e7512d921f98e090a4b396c11b9a27d06696af389a2"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "togglePresentLaser",
+      "sha256": "ce7b007967574b7a3c228e0288e79c298df991700f4a38c5e3522be6bcf23793",
+      "signature_hmac_sha256": "df4a6fdede4808f4397f06e2add7d7f38ca0366a36af5709f86ecbbe8b3394ce"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "togglePresentInk",
+      "sha256": "d731c8cc3eb4fa8273a07c110a0069826313077a141de987431b2cd8e85bc4c2",
+      "signature_hmac_sha256": "5a3b0ab2646bda853ac2b743c39f419eb7078edaa14fdce75ba2f0b09f2e1a4f"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "clearPresentInk",
+      "sha256": "476e79a9bdbda4ddc97caab430fdb655fdf15ea3fc98a1829675e9083bbae73f",
+      "signature_hmac_sha256": "0bebb909ec41f29042a3910a58ee743d7a86073b62fc6c31112b49e0a24b5cd5"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "changePresentZoom",
+      "sha256": "a3dfe62715abc56e6678dc7a9116b896597a07bf8400ddf6b97384593d1ed86e",
+      "signature_hmac_sha256": "bd74baac58804d15ae6a3efd84a74f12525c0713c732d5f48d7869bc3456912f"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "resetPresentZoom",
+      "sha256": "3487b6468272c3dbe757ca783a201dcd7a44a8d08b565bf26e7096e86d599b34",
+      "signature_hmac_sha256": "0b186c40876c6d335092483c7f0e8f0df91713cf3f2c608c6a19d3204fb9a41e"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "setPresentAutoPlay",
+      "sha256": "2d4574578a01f1ecb724c035feb2968bccbacd2d40fb541cfaa7e7a419008db0",
+      "signature_hmac_sha256": "1b8a2246ae3fb33d4a7808943b97148c9ed76139f3547f3557c235dad5bb9343"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "togglePresentBlankScreen",
+      "sha256": "a4143dd62a9d4fdedd145c6ec6ff3152372a37880dcfe83a8f0217aadc6c9d61",
+      "signature_hmac_sha256": "ffe830e759d8cbdc3b4e5b4c56019c663e4ad357e27502fce678e7583b97c7ec"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "_guardPresentationOverlayMouse",
+      "sha256": "81f613f57e9dd990ffbec3145984c1e6e98f0910a5ea5aff3d489da62ac24b79",
+      "signature_hmac_sha256": "9c4003af481da3eb9ee3c2449b16c47da540c595c0de9703681d617f57c1e99b"
+    },
+    {
+      "group": "05_pro_pdf_presenter_suite_and_quick_tray",
+      "kind": "js",
+      "symbol": "openTrayContextMenu",
+      "sha256": "1949d2511010246d0afd8d53830a33dbdf21678e204cdc33b8751522c3e6d56a",
+      "signature_hmac_sha256": "f5c19a4af9b4938d99fa9c1154f306c3d9958e09e8737c63e588a29d4f58eb5b"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "_vectorized_dual_axis_skew_deg",
+      "sha256": "875a84ec4bf2b0fcbde2724061fc81f12b8acd286075f7d096cf3366cde55ea1",
+      "signature_hmac_sha256": "bd09795c586fe4468626809e5326d3e93a7945b366af276cdb4e994ad4505eee"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "_estimate_skew_angle",
+      "sha256": "bb3f63ea3597485f37e8ee27dd87fda1aeef07c4b13fbcb658ed1b220f5755bc",
+      "signature_hmac_sha256": "e0eb325cc919900a0af4eab33569128732d7cd109f9fc00a419d734d45244352"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "estimate_page_skew_deg",
+      "sha256": "d4d6fff444fad8a49b7579cde62e54af2598e304f55e58ca53364c945dc1137a",
+      "signature_hmac_sha256": "52a5eae2e2c70b60f468dae543ea60584e68d2ef2299a1e49f365b78201a29e3"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "_is_genuine_photo_sheet_quad",
+      "sha256": "e723446949657e06ec9186202c128d087c41e351d39ee57c49f797a3046ac2e0",
+      "signature_hmac_sha256": "b9907247a6ba81ec3b13acc11a77b49438e91f8eb759392bc131aecdd2d1a48d"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "_detect_document_quad",
+      "sha256": "9a2be686c11ad67b69c00c06d30eeac0fd4995be89edce3b6246ad39c8a55750",
+      "signature_hmac_sha256": "95de80c4c688567ff2d607a0571dcd844f0debaca0b700bccd9f181330c20f52"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "_flatten_illumination",
+      "sha256": "f8a3ff88f5c6a2a007e0dc1a28f4cb7f53cde06608dc2a34c12b7c79552d1284",
+      "signature_hmac_sha256": "e96af1703b450b2c0c841dd03c0327f21c719d98de9ecbb198cb969f3f009713"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "straighten_and_flatten_page_image",
+      "sha256": "adf8a0da1938e9ac21f9e957f24c162245ff0f655572f611e3f3eba8e8564e60",
+      "signature_hmac_sha256": "ace3ec30ed597017e8c9c9ce2499db59f1304e493b30a40727597022b484f80e"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "rotate_page_content_deg",
+      "sha256": "f851fba768377a09664e9d25600d9b07ed397c38f63e3cf618e544736c5fd8b8",
+      "signature_hmac_sha256": "70c79536ddf4b039224162131ac1d0a31b55426614df8851914bdfaad2f847b9"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "auto_deskew_pdf_pages",
+      "sha256": "f97889c6a501592ad4dd021b06b52a1dffc2a589c6d48f43a02cf2007c15b4d5",
+      "signature_hmac_sha256": "9a1ee5b99cce2155d29b353e187e24fa64b9177b44bee94b4b62fc2666dfe72b"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "api_doc_detect_page_quad",
+      "sha256": "a845e9cfc9b33efdce035be5f6c354e5f3b238f6506ebffb34ca8c373ddd289f",
+      "signature_hmac_sha256": "96d3673dac99817590c10b826119455bd5b386c97b2f4be649b4cebc53e0937b"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "api_doc_auto_deskew",
+      "sha256": "f880df96e331e9440b4fb5cd2da7fb2136800437df13e336e15c8fffe103ec87",
+      "signature_hmac_sha256": "11efb6018e55243a59662512c69e41c2d26a47933de00a0f6d54b82131d18d08"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "py",
+      "symbol": "api_doc_straighten_page",
+      "sha256": "51804b806be1cd94330a759dcb2118600cea5f3922830c53cba5fbcf72e3bcba",
+      "signature_hmac_sha256": "a77a6c17449769eefc4a2382431ea59288fc525746231e4acfd112902ed85cd5"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "openAutoDeskewModal",
+      "sha256": "cadf7ed203e47629464a37e4b414c18627cb346edecb3b13361411e0475ca04e",
+      "signature_hmac_sha256": "2b8dd331114f6d23ae9ec1423a0d4d43013e3d497128f90368354b900c3e2883"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "_onDeskewSliderInput",
+      "sha256": "1ac3caafd8289fea47b29d734c8fafeb5f2c410be01ff23391aefbce62282c58",
+      "signature_hmac_sha256": "06e542bfc3d36fac2e0a99202b6288c7f7f20e23275a7e792aba7b1dad38e3c4"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "runAutoDeskew",
+      "sha256": "64e9454c56f5ea5b3d4566a3a785cff929b1b5d078d9f9b2efafce6ecd805518",
+      "signature_hmac_sha256": "e5feba70dbf1aa8635c0a55f774095052aeaecdfec4007cf8a33cdcc5bd997d3"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "deskewSinglePageQuick",
+      "sha256": "84eb36abf26554ec392d2b5287d9272c1a7d681d4655c3c5423196521afb79ff",
+      "signature_hmac_sha256": "72d01d4fd50f5da4594d49489208fac987fbe290874e577e0d9ee9fc91a1c5ec"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "openStraightenModal",
+      "sha256": "6b45dcf65d705c61c7749c5ebfd9a1f9c0ac31f281004fe9203e3e9f02f780e3",
+      "signature_hmac_sha256": "0696f0882ec458feb6d6ba44a12d0aeb76b186d7708ab302efe41a40a94471cc"
+    },
+    {
+      "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
+      "kind": "js",
+      "symbol": "runStraightenChoice",
+      "sha256": "a0b2509d83b8f7df9ecef277d27d9189806ede7d95ace6bcc1e8d8fc94cdeb37",
+      "signature_hmac_sha256": "aa19f2e9bdf0afc4d5bde332c9ba1a2b6abd2ea1bc21f467c2e322bcb6ac41b9"
+    },
+    {
+      "group": "07_smart_compression_naming_and_original_print",
+      "kind": "py",
+      "symbol": "_compress_pdf_smart",
+      "sha256": "f932c54b356a9542d4054ee08db3ce2aa9d8fa01d37947f6dd214f18a8aaf547",
+      "signature_hmac_sha256": "a35d9d487eadd71e29c47dcb272d94a0730134e402b7466b5f36fe7caf83f964"
+    },
+    {
+      "group": "07_smart_compression_naming_and_original_print",
+      "kind": "py",
+      "symbol": "format_file_size_kb",
+      "sha256": "3789815f21efebc490f4dc1e7da486ede223ad234bbff8f220b4634ba1eccc18",
+      "signature_hmac_sha256": "409864efdddf6ffbe655cdaf0cf73c788c41515f0e47ba579650267861440abd"
+    },
+    {
+      "group": "07_smart_compression_naming_and_original_print",
+      "kind": "py",
+      "symbol": "safe_filename",
+      "sha256": "5094e9182fd21bc5d1ac24187b26773e6adec20088db924773d2f5ea9773aab4",
+      "signature_hmac_sha256": "c37a3420cea26c0b0f7c779aac4642040e76a1934fc7473c5dd29fcd18655f54"
+    },
+    {
+      "group": "07_smart_compression_naming_and_original_print",
+      "kind": "py",
+      "symbol": "unique_output_path",
+      "sha256": "b4513d9cb6b0abc15bdd51f69b9fea5ebdf3c17b0967cfb5b5d8033e593f04eb",
+      "signature_hmac_sha256": "c4288c47f3091b0c632c14e51af6a9e02c76e08a9942a0f1ec85f0c950ce8b62"
+    },
+    {
+      "group": "07_smart_compression_naming_and_original_print",
+      "kind": "js",
+      "symbol": "executePrintJob",
+      "sha256": "72ab494a8a30eb6fbd8d4cdd82c0a68b703aaa8c7062db6c428dee4541bfe189",
+      "signature_hmac_sha256": "5f19963f55c624f746edec0feb73d8931eca6ef1d1da3f48ebb49a4476656ffd"
+    },
+    {
+      "group": "08_pades_token_signing_squircle_logo_and_inpaint",
+      "kind": "py",
+      "symbol": "_sign_pdf_bytes_with_windows_token",
+      "sha256": "d74d984affc8c29398e3ad597ee8b62c8bd45c7ae73cba47653e915c7deb16f8",
+      "signature_hmac_sha256": "6ae47bd191366ef384f7ad59ff25a952c9a5cc983cb014974f7cde196cd895c1"
+    },
+    {
+      "group": "08_pades_token_signing_squircle_logo_and_inpaint",
+      "kind": "py",
+      "symbol": "auto_clean_logo_image",
+      "sha256": "ea7dac8bb5cbff7711fc84d048549bbb1869427f41835f5b5bc15e7126e757d7",
+      "signature_hmac_sha256": "0ed8f29a3a293d3341d0e044eee5f4610a44e04c3a0addd03cbb7623582da331"
+    },
+    {
+      "group": "08_pades_token_signing_squircle_logo_and_inpaint",
+      "kind": "py",
+      "symbol": "inpaint_ink_blots_on_page",
+      "sha256": "05af29bdb66f92c4ce08356ef451d239020ff9b80315ee558b26a2cf395e1111",
+      "signature_hmac_sha256": "518de4e4d15f9005de28fb41127b46be0c6249cf11bb5a6c895c0ed74d7bd615"
+    },
+    {
+      "group": "08_pades_token_signing_squircle_logo_and_inpaint",
+      "kind": "asset",
+      "symbol": "assets/rinpdf_logo.png",
+      "sha256": "1ff227d237b283edebc745f449d221736861b5b75d1f049f55e4d0fcd2b45b74",
+      "signature_hmac_sha256": "8b1fca759228d56b69f3924a855895a66b1f15f087fb0d2c6e816b855a914ef9"
+    },
+    {
+      "group": "08_pades_token_signing_squircle_logo_and_inpaint",
+      "kind": "asset",
+      "symbol": "assets/rinpdf_logo.ico",
+      "sha256": "c4b5f37553c9073ac1c335799ed29609e490dd2bbdfff0a1fa1e8dddc06fac67",
+      "signature_hmac_sha256": "58a620574985b1adafed351cb114b1ac60319ba1589e49b15f99a2b273bf1b11"
+    },
+    {
+      "group": "09_localhost_security_guards_and_alt_f4_exit",
+      "kind": "py",
+      "symbol": "_guard_localhost_and_origin",
+      "sha256": "e144265bd7eedfd1caa33efcf88342d0fa5d37ea64fc72742b0c754eae03cf50",
+      "signature_hmac_sha256": "2b376fa951a3041588698997cf540e9ecf201812a973b8d6ef222abf836dd104"
+    },
+    {
+      "group": "09_localhost_security_guards_and_alt_f4_exit",
+      "kind": "py",
+      "symbol": "_is_allowed_github_download_url",
+      "sha256": "7319f2d694580cd7586c623de045f8ba41bf3ad660131c4f6b33e65e99f351fc",
+      "signature_hmac_sha256": "9f85c63a8a06ed31f46058bb27e27e8e61cda22761c0b7dfdd1b3db5805fafbb"
+    },
+    {
+      "group": "09_localhost_security_guards_and_alt_f4_exit",
+      "kind": "js",
+      "symbol": "requestAppExit",
+      "sha256": "48e7d0cb591596a310ec13b88907a6de0fe5b30f13836d7c2945a2fb275974d5",
+      "signature_hmac_sha256": "3c87a0ae877a744788897360f41a0a7e78620faad6d8ebc120ec904c369c69db"
+    },
+    {
+      "group": "10_bilingual_vi_en_i18n_core",
+      "kind": "js",
+      "symbol": "_splitCoreJS",
+      "sha256": "b20ae0e7bc7843bb3d83969a34e1700cd262dd55e8aca9ad237995d969936997",
+      "signature_hmac_sha256": "e9110abe6b0207d396e4fcc7f787a44f0eb85cb7a6b6236adf8c6f1837f8d415"
+    },
+    {
+      "group": "10_bilingual_vi_en_i18n_core",
+      "kind": "js",
+      "symbol": "_lookupCoreI18nJS",
+      "sha256": "d1fbe356826b42e32fa74b98940a28cdeaa525de5eb9d579d496b6dfb0e7e8c1",
+      "signature_hmac_sha256": "ba7e6fef5da11880cb04e4d0bb24ab25f43a4a967c401c115f13a5cc507405d7"
+    },
+    {
+      "group": "10_bilingual_vi_en_i18n_core",
+      "kind": "js",
+      "symbol": "_trOneJS",
+      "sha256": "5ff7f934a2aeccb2689a04fe79c08d7c0ca6832b52034f3273e80c7631acc83f",
+      "signature_hmac_sha256": "2b0384ec1a71b589efe05c39237febb2fe23a0387046c820de35dc1c41cf8e61"
+    },
+    {
+      "group": "10_bilingual_vi_en_i18n_core",
+      "kind": "js",
+      "symbol": "_trTextJS",
+      "sha256": "e006561531fd4e29a126819276dc5db787600d8746316103ba37d2b47cddced2",
+      "signature_hmac_sha256": "53cb995580643cabd17d706e0413eb780c84c0b39724a88eaac2572552130831"
+    },
+    {
+      "group": "10_bilingual_vi_en_i18n_core",
+      "kind": "js",
+      "symbol": "_trDialogJS",
+      "sha256": "728a8a8f7dbf15ed045120010605708e2aea04b2dc93d69fd95a0ee12f7aa7e0",
+      "signature_hmac_sha256": "e04ac6282123f690d9b04b3eaa913faac9c7ef2bc14296098c783d9630d7f166"
+    }
+  ]
+}

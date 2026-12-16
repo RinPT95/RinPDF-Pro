@@ -1,4 +1,4 @@
-# RinPDF Pro v5.5.0 (PDF Engine · 2026) — Architecture, Brainstorming & 6-Task Execution Plan
+# RinPDF Pro v5.5.1 (PDF Engine · 2026) — Architecture, Brainstorming & 6-Task Execution Plan
 
 ## Giai đoạn 1: Động não & Phân tích Kiến trúc (Brainstorming & Technical Risk Matrix)
 
@@ -22,7 +22,7 @@
 
 ## Giai đoạn 2: Lập Kế hoạch & Chia nhỏ Nhiệm vụ (6 Tasks — 100x Step 1)
 
-### Sơ đồ Cây Thư mục Dự án (`RinPDF-Pro v5.5.0`)
+### Sơ đồ Cây Thư mục Dự án (`RinPDF-Pro v5.5.1`)
 ```text
 RinPDF-Pro/
 ├── .100x/
@@ -40,11 +40,11 @@ RinPDF-Pro/
 │   ├── wizard_banner.bmp          # Banner bộ cài Inno Setup đồng bộ nhận diện 2026
 │   └── wizard_small.bmp           # Logo nhỏ bộ cài Inno Setup
 ├── installer/
-│   └── RinPDF_Setup.iss           # Kịch bản đóng gói Inno Setup v5.5.0
+│   └── RinPDF_Setup.iss           # Kịch bản đóng gói Inno Setup v5.5.1
 ├── src/
 │   └── rinpdf_app.py              # Lõi ứng dụng, Design System 2026, 16 Icon 3D, Queue/Tray & 32 Động cơ
 ├── tests/
-│   └── test_rinpdf_100x.py        # Bộ Unit & Integration Test mở rộng cho v5.5.0
+│   └── test_rinpdf_100x.py        # Bộ Unit & Integration Test mở rộng cho v5.5.1
 ├── tools/
 │   ├── push_github.ps1            # Script đẩy GitHub & phát hành tự động 1-Click
 │   └── Tool_CaiDat_KySo_Token_VGCA.bat
@@ -78,5 +78,5 @@ RinPDF-Pro/
   - Custom Frameless Glass Context Menu (bo góc `12px`, chống tràn mép màn hình, submenu ngang `Chuyển đổi nhanh ▸`, điều hướng bàn phím) cho cả Trang PDF/Thumbnail lẫn Tray.
 - **Task 5 — Tăng tốc độ mượt 100x, Chống Giật Lag & Chống Crash:**
   - `AbortController` hủy fetch trang/thumbnail cũ khi lướt nhanh; `IntersectionObserver` ảo hóa chế độ Cuộn liên tục & Lưới trang; `img.decode()` + CSS scale mượt 60fps; giới hạn RAM `PAGE_RENDER_CACHE` (`<= 96 MB`) & thu hồi sạch bộ nhớ khi đóng tab; cảnh báo thoát an toàn khi còn tác vụ nền.
-- **Task 6 — Kiểm thử Tự động, Chụp Màn hình UI 6+ Trạng thái, Đo WCAG AA, Review Chéo Độc lập & Đóng gói `v5.5.0`:**
+- **Task 6 — Kiểm thử Tự động, Chụp Màn hình UI 6+ Trạng thái, Đo WCAG AA, Review Chéo Độc lập & Đóng gói `v5.5.1`:**
   - Cập nhật `verify/check_properties.py`, `tests/test_rinpdf_100x.py`, `verify/ui_audit_playwright.py`; chụp ảnh thực tế 6+ trạng thái; gọi subagent `code_judge` review chéo độc lập; đóng gói ZIP sạch sẵn sàng đẩy lên GitHub.
