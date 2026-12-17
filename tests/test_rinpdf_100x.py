@@ -757,7 +757,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         # 7. Sao chép vùng chọn: trả về ảnh PNG + chữ gốc
         cap = self.client.post(f"/api/doc/{did}/capture_region", json={"page_idx": 0, "action": "image", "x": 0.05, "y": 0.05, "w": 0.9, "h": 0.2}).get_json()
         self.assertTrue(cap.get("success"), msg=str(cap))
-        self.assertIn("CỘNG HÒA", cap.get("text", ""))
+        self.assertIn("CỘNG HÒA", cap.get("text", "").replace("\xa0", " "))
 
         # 8. Làm phẳng: tỷ lệ thật của tờ A4 chụp nghiêng phối cảnh ≈ 1.414
         def project(rx, ry, dist, f=1500.0, c=(800.0, 1000.0), w=210.0, h=297.0):
