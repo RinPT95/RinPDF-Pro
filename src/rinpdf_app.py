@@ -12002,6 +12002,19 @@ def _full_embedded_font_for_text(doc, page, font_raw: str, text: str) -> Optiona
     return None
 
 
+def _fix_space_tounicode(doc, font_xref: int, fo: "fitz.Font") -> None:
+    """Font Windows (Times/Arial) dùng chung glyph cho dấu cách và NBSP → MuPDF ghi ToUnicode U+00A0; ép về U+0020 để tìm/copy chữ đúng."""
+    gid = fo.has_glyph(32)
+    tu = doc.xref_get_key(font_xref, "ToUnicode")
+    if not gid or tu[0] != "xref":
+        return
+    tu_xref = int(tu[1].split()[0])
+    src = doc.xref_stream(tu_xref).decode("latin-1")
+    fixed = re.sub(rf"(?im)^(<{gid:04x}>\s*)<00a0>", r"\g<1><0020>", src)
+    if fixed != src:
+        doc.update_stream(tu_xref, fixed.encode("latin-1"))
+
+
 def _int_color_to_hex(color_int: Any) -> str:
     try:
         c = int(color_int)
@@ -12278,10 +12291,11 @@ def api_doc_apply_direct_text_edit(doc_id):
             if new_text.strip():
                 fpath = get_vietnamese_font_path(bold=bold, italic=italic, font_family=font_family)
                 fn = "helv"
+                fix_font = None
                 orig_buf = _full_embedded_font_for_text(doc, page, str(data.get("font_raw") or ""), new_text) if source_mode == "native" else None
                 if orig_buf:
                     try:
-                        page.insert_font(fontname="de_orig", fontbuffer=orig_buf)
+                        fix_font = (page.insert_font(fontname="de_orig", fontbuffer=orig_buf), fitz.Font(fontbuffer=orig_buf))
                         fn = "de_orig"
                         font_family = str(data.get("font_raw") or font_family).split("+", 1)[-1]
                     except Exception:
@@ -12289,7 +12303,7 @@ def api_doc_apply_direct_text_edit(doc_id):
                 if fpath and not orig_buf:
                     safe_fn = "de_" + re.sub(r"[^a-z0-9]", "", font_family.lower())[:10] + ("b" if bold else "") + ("i" if italic else "")
                     try:
-                        page.insert_font(fontname=safe_fn, fontfile=fpath)
+                        fix_font = (page.insert_font(fontname=safe_fn, fontfile=fpath), fitz.Font(fontfile=fpath))
                         fn = safe_fn
                     except Exception:
                         pass
@@ -12299,6 +12313,8 @@ def api_doc_apply_direct_text_edit(doc_id):
                     if underline and ln.strip():
                         tw_pt = _measure_unicode_text_pt(ln, fpath, font_size)
                         page.draw_line(fitz.Point(ox, base_y + font_size * 0.14), fitz.Point(ox + tw_pt, base_y + font_size * 0.14), color=ink_rgb, width=max(0.8, font_size * 0.065), overlay=True)
+                if fix_font and fix_font[0]:
+                    _fix_space_tounicode(doc, *fix_font)
 
             doc.save(tmp_out, garbage=3, deflate=True, use_objstms=True)
         _push_doc_snapshot(doc_id, "Sửa văn bản PDF trực tiếp")

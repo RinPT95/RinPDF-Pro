@@ -4,7 +4,7 @@
   "algorithm": "AST/JS-Canonical-SHA256 + HMAC-SHA256",
   "group_count": 11,
   "locked_symbol_count": 108,
-  "manifest_seal_hmac_sha256": "236036bb2a84aa1fc552c1552e1c42ea4b1acec5b24fad7066f1cf97af076e21",
+  "manifest_seal_hmac_sha256": "1ec2cc9e15329c7c64bbbb38dd8759769b9ce5cc0e60d935b2b5eaf84708a9c2",
   "records": [
     {
       "group": "01_win_dwm_titlebar_and_native_fullscreen",
@@ -668,8 +668,8 @@
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
       "kind": "py",
       "symbol": "api_doc_apply_direct_text_edit",
-      "sha256": "c0eac48eacdb96eb6162a71ee40a07e5387d6a44c5202a73288e10acee8d3492",
-      "signature_hmac_sha256": "241ccdf1795424567e683817b24b59c469ac4bdaecdb609c570f17dc4187b18d"
+      "sha256": "cdcf81e6e9e9412a723d9ffc95340da29e125a12492f11d70193187e4a09e772",
+      "signature_hmac_sha256": "4cb3e66acc241789289a754449108d93fb56bdcdb9a85774d23afc4dc9cbcc47"
     },
     {
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
