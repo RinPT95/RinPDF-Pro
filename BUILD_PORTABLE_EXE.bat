@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title Dong Goi Ban Portable 1 File Duy Nhat - RinPDF Pro v5.5.1
+title Dong Goi Ban Portable 1 File Duy Nhat - RinPDF Pro v5.5.2
 pushd "%~dp0"
 
 if not exist "src\rinpdf_app.py" (

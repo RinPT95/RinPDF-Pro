@@ -241,7 +241,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
             "cancelAnimationFrame", "getComputedStyle", "eval", "isNaN", "isFinite", "btoa", "atob",
             "AbortController", "TextEncoder", "TextDecoder", "Uint8Array", "DataTransfer", "Event",
             "MouseEvent", "KeyboardEvent", "CustomEvent", "WeakMap", "WeakSet", "MutationObserver",
-            "IntersectionObserver", "ResizeObserver",
+            "IntersectionObserver", "ResizeObserver", "ClipboardItem",
         }
         css_kw = {"var", "rgba", "rgb", "calc", "min", "max", "clamp", "translate", "translateX", "translateY", "scale", "rotate", "grayscale", "brightness", "opacity", "contrast", "url"}
         js_kw = {"if", "for", "while", "return", "catch", "function", "switch", "typeof", "await", "new", "throw", "async", "resolve", "reject"}
@@ -513,10 +513,10 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertGreaterEqual(r_cln.get("removed_count", 0), 1)
 
         # 4. v5.5.1 Liquid Glass UI, DWM TitleBar/Fullscreen, 2000% Vector ROI Zoom, 18-Version Changelog & Repo invariants
-        self.assertEqual(app_mod.APP_VERSION, "5.5.1 Pro")
+        self.assertEqual(app_mod.APP_VERSION, "5.5.2 Pro")
         self.assertEqual(app_mod.GITHUB_REPO, "RinPDF-Pro")
-        self.assertEqual(len(app_mod.APP_CHANGELOG), 18)
-        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.1 Pro")
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 19)
+        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.2 Pro")
         self.assertEqual(app_mod.APP_CHANGELOG[-1]["version"], "v1.0.0 Pro")
         self.assertIn("v3.9.0 Pro", [c["version"] for c in app_mod.APP_CHANGELOG])
         html = app_mod.HTML_TEMPLATE
@@ -589,7 +589,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn("WindowsApps", ps_helper)
         for bat_name in ("CHAY_THU_RINPDF_1CLICK.bat", "BUILD_SETUP_1CLICK.bat", "BUILD_PORTABLE_EXE.bat"):
             bat_txt = (repo_root / bat_name).read_text(encoding="utf-8-sig")
-            self.assertIn("v5.5.1", bat_txt, msg=bat_name)
+            self.assertIn("v5.5.2", bat_txt, msg=bat_name)
             self.assertIn(r"tools\ensure_python.ps1", bat_txt, msg=bat_name)
             self.assertNotIn("where python", bat_txt, msg=bat_name)
 
@@ -658,6 +658,131 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertEqual(r_i18n["map"].get("Đã ghim"), "Pinned")
         self.assertEqual(r_i18n["map"].get("Đa trang"), "Multi-Page")
         self.assertEqual(r_i18n["map"].get("Bản vẽ"), "CAD")
+
+    def test_10_v552_extract_crop_save_paste_print_textedit_flatten(self):
+        import numpy as np
+        # 1. Trích xuất trang -> tệp PDF hợp lệ đúng số trang
+        d = self._open_pdf_in_session(self._make_sample_pdf("Trich_Xuat.pdf", pages=3))
+        did = d["doc_id"]
+        e = self.client.post(f"/api/doc/{did}/extract_pages", json={"pages": [0, 2]}).get_json()
+        self.assertTrue(e.get("success"), msg=str(e))
+        dl = self.client.get(e["download_url"])
+        self.assertEqual(dl.status_code, 200)
+        self.assertTrue(dl.data.startswith(b"%PDF"))
+        with fitz.open(stream=dl.data, filetype="pdf") as xd:
+            self.assertEqual(xd.page_count, 2)
+        dl.close()
+
+        # 2. Dán trang (nhân bản): Trang 1 dán sau Trang 1 -> +1 trang, nội dung giống hệt
+        p = self.client.post(f"/api/doc/{did}/paste_pages", json={"src_doc_id": did, "pages": [0], "after_page": 0}).get_json()
+        self.assertTrue(p.get("success"), msg=str(p))
+        self.assertEqual((p["page_count"], p["inserted_at"], p["inserted_count"]), (4, 1, 1))
+        with fitz.open(app_mod.OPEN_DOCS[did]["path"]) as pd:
+            self.assertEqual(pd[0].get_text(), pd[1].get_text())
+        bad = self.client.post(f"/api/doc/{did}/paste_pages", json={"pages": [99]})
+        self.assertEqual(bad.status_code, 400)
+
+        # 3. Lưu đè tại chỗ (save_in_place) thành công & tệp kết quả hợp lệ
+        sv = self.client.post(f"/api/doc/{did}/save_edits", json={"annotations": {}, "deleted_pages": [], "save_in_place": True}).get_json()
+        self.assertTrue(sv.get("success"), msg=str(sv))
+        with fitz.open(sv.get("path") or app_mod.OPEN_DOCS[did]["path"]) as sd:
+            self.assertEqual(sd.page_count, 4)
+
+        # 4. Cắt lề trang đã có CropBox sẵn -> đúng vùng đang nhìn thấy
+        cp = self.tmp_path / "Cat_Le.pdf"
+        doc = fitz.open()
+        pg = doc.new_page(width=600, height=800)
+        pg.insert_text((300, 400), "CENTER", fontsize=20)
+        pg.insert_text((110, 120), "CORNER", fontsize=12)
+        pg.set_cropbox(fitz.Rect(100, 100, 500, 700))
+        doc.save(cp)
+        doc.close()
+        dc = self._open_pdf_in_session(cp)
+        rc = self.client.post(f"/api/doc/{dc['doc_id']}/crop_page", json={"page_idx": 0, "x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5}).get_json()
+        self.assertTrue(rc.get("success"), msg=str(rc))
+        with fitz.open(app_mod.OPEN_DOCS[dc["doc_id"]]["path"]) as cd:
+            self.assertAlmostEqual(cd[0].rect.width, 200, delta=1)
+            self.assertAlmostEqual(cd[0].rect.height, 300, delta=1)
+            txt = cd[0].get_text()
+            self.assertIn("CENTER", txt)
+            self.assertNotIn("CORNER", txt)
+
+        # 5. In: trang ngang trên giấy A4 dọc -> tự xoay in kín tờ (không còn nửa tờ)
+        lp = self.tmp_path / "Scan_Ngang.pdf"
+        doc = fitz.open()
+        pg = doc.new_page(width=841.89, height=595.28)
+        pg.draw_rect(pg.rect, color=(0.4, 0.4, 0.4), fill=(0.4, 0.4, 0.4))
+        doc.save(lp)
+        doc.close()
+        fill = {}
+        for rot in (True, False):
+            outp = self.tmp_path / f"print_{rot}.pdf"
+            app_mod._build_print_sheets_pdf(lp, {"paper_size": "A4", "orientation": "portrait", "layout": "1", "print_dpi": 150, "auto_rotate": rot}, outp)
+            with fitz.open(outp) as od:
+                self.assertLess(od[0].rect.width, od[0].rect.height)
+                pix = od[0].get_pixmap(dpi=36)
+                arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3]
+                fill[rot] = float((arr.mean(axis=2) < 200).mean())
+        self.assertGreater(fill[True], 0.9)
+        self.assertLess(fill[False], 0.75)
+
+        # 6. Sửa chữ trực tiếp: dòng sát nhau -> giữ cỡ chữ, đường chân chữ, không xóa dòng trên/dưới
+        tp = self.tmp_path / "Sua_Chu.pdf"
+        doc = fitz.open()
+        pg = doc.new_page(width=595, height=842)
+        for i, t in enumerate(["Dong tren cung ABC", "Dong giua can sua XYZ", "Dong duoi cung QWE"]):
+            pg.insert_text((72, 200 + i * 11.0), t, fontname="tiro", fontsize=10.5)
+        doc.save(tp)
+        doc.close()
+        dt = self._open_pdf_in_session(tp)
+        tid = dt["doc_id"]
+        r = self.client.post(f"/api/doc/{tid}/inspect_text_at", json={"page_idx": 0, "nx": 100 / 595, "ny": 208 / 842}).get_json()
+        self.assertIn("giua", r.get("text", ""))
+        self.assertAlmostEqual(r["font_size_exact"], 10.5, delta=0.05)
+        a = self.client.post(f"/api/doc/{tid}/apply_direct_text_edit", json={
+            "page_idx": 0, "bbox_norm": r["bbox_norm"], "text": "Dong giua DA SUA 123", "font_family": r["font_family"],
+            "font_size": r["font_size_exact"], "bold": r["bold"], "italic": r["italic"], "color": r["color"],
+            "bg_color": r["bg_color"], "source_mode": r["source_mode"], "font_raw": r.get("font_raw"),
+            "origin_norm": r.get("origin_norm"), "orig_font_size": r["font_size_exact"]}).get_json()
+        self.assertTrue(a.get("success"), msg=str(a))
+        with fitz.open(app_mod.OPEN_DOCS[tid]["path"]) as td:
+            txt = td[0].get_text()
+            spans = [s for b in td[0].get_text("dict")["blocks"] for ln in b.get("lines", []) for s in ln["spans"]]
+        self.assertIn("Dong tren cung ABC", txt)
+        self.assertIn("Dong duoi cung QWE", txt)
+        new = [s for s in spans if "DA SUA" in s["text"]][0]
+        self.assertAlmostEqual(new["size"], 10.5, delta=0.05)
+        self.assertAlmostEqual(new["origin"][1], 211.0, delta=0.3)
+
+        # 7. Sao chép vùng chọn: trả về ảnh PNG + chữ gốc
+        cap = self.client.post(f"/api/doc/{did}/capture_region", json={"page_idx": 0, "action": "image", "x": 0.05, "y": 0.05, "w": 0.9, "h": 0.2}).get_json()
+        self.assertTrue(cap.get("success"), msg=str(cap))
+        self.assertIn("CỘNG HÒA", cap.get("text", ""))
+
+        # 8. Làm phẳng: tỷ lệ thật của tờ A4 chụp nghiêng phối cảnh ≈ 1.414
+        def project(rx, ry, dist, f=1500.0, c=(800.0, 1000.0), w=210.0, h=297.0):
+            pts = np.array([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]], float)
+            ax, ay = np.radians(rx), np.radians(ry)
+            rmx = np.array([[1, 0, 0], [0, np.cos(ax), -np.sin(ax)], [0, np.sin(ax), np.cos(ax)]])
+            rmy = np.array([[np.cos(ay), 0, np.sin(ay)], [0, 1, 0], [-np.sin(ay), 0, np.cos(ay)]])
+            q = (rmy @ rmx @ pts.T).T + np.array([0, 0, dist])
+            return np.array([[f * v[0] / v[2] + c[0], f * v[1] / v[2] + c[1]] for v in q], dtype=np.float32)
+        wh, solved = app_mod._true_quad_aspect_wh(project(20, 15, 320), 1600, 2000)
+        self.assertTrue(solved)
+        self.assertAlmostEqual(1.0 / wh, 297 / 210, delta=0.03)
+
+        # 9. Giao diện: Cập nhật gọn (không ghi chú / GitHub Releases), Giới thiệu tách khỏi Lịch sử cập nhật
+        html = app_mod.HTML_TEMPLATE
+        for needle in ("function openChangelogModal(", "function copyThumbPages(", "async function pasteThumbPages(",
+                       'id="btnThumbCopyPage"', 'id="btnThumbPastePage"', 'id="prAutoRotate"', "function runCropWithScope(",
+                       "function copyCaptureImage("):
+            self.assertIn(needle, html)
+        upd = html[html.index("function renderUpdateModalContent("):html.index("function renderUpdateModalContent(") + 12000]
+        self.assertNotIn("Mở GitHub Releases", upd)
+        self.assertNotIn("Kênh cập nhật", upd)
+        iss = (pathlib.Path(__file__).resolve().parents[1] / "installer" / "RinPDF_Setup.iss").read_text(encoding="utf-8-sig")
+        self.assertIn("IsWebView2RuntimeInstalled", iss)
+        self.assertIn("MicrosoftEdgeWebview2Setup.exe", iss)
 
 
 if __name__ == "__main__":

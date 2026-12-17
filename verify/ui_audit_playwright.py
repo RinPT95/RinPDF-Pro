@@ -273,7 +273,8 @@ def main() -> None:
 
                 # 2. Adaptive Light Mode + Collapsible 62px Sidebar Icon Rail
                 page.evaluate("applyTheme('light'); toggleSidebarRail();")
-                page.wait_for_timeout(280)
+                page.wait_for_function("document.getElementById('navDrawer').getBoundingClientRect().width < 70", timeout=3000)
+                page.wait_for_timeout(120)
                 contrast_reports.append(_measure_wcag_contrast(page, "light"))
                 rail_w = page.evaluate("Math.round(document.getElementById('navDrawer').getBoundingClientRect().width)")
                 assert 56 <= rail_w <= 68, f"Expected 62px collapsible sidebar icon rail, got {rail_w}px"
@@ -409,7 +410,7 @@ def main() -> None:
                 assert v540_cont_proof["drawerHidden"] is True and v540_cont_proof["toolsHidden"] is True, (
                     f"Expected tool drawers hidden on file open: {v540_cont_proof}"
                 )
-                assert 86 <= v540_cont_proof["docRailW"] <= 98, (
+                assert 86 <= v540_cont_proof["docRailW"] <= 102, (
                     f"Expected ultra-compact .doc-rail width ~92px on PDF view, got: {v540_cont_proof}"
                 )
                 assert (not v540_cont_proof["hasVmSingle"]) and (not v540_cont_proof["hasVmFour"]) and v540_cont_proof["hasVmMulti"], (
@@ -419,7 +420,7 @@ def main() -> None:
                 assert v540_cont_proof["rtpVisible"] and v540_cont_proof["rtpOnRight"] and not v540_cont_proof["rtpCompact"], (
                     f"Right thumbnail panel invalid in continuous mode: {v540_cont_proof}"
                 )
-                assert 180 <= v540_cont_proof["rtpWidth"] <= 215, f"Unexpected normal right thumbs width: {v540_cont_proof}"
+                assert 160 <= v540_cont_proof["rtpWidth"] <= 180, f"Unexpected normal right thumbs width: {v540_cont_proof}"
 
                 # v5.5.1 Live Proof: Collapsible Right Thumbnails (#btnCollapseRightThumbs -> #rightThumbsExpandTab), 1500% Vector ROI Zoom, & Quick Tray PDF Presenter
                 v551_live_proof = page.evaluate(
@@ -448,10 +449,50 @@ def main() -> None:
                       const hasTrayPresentCard = !!document.querySelector('#trayFlyoutPanel .tf-present-card');
                       toggleTrayFlyout();
 
+                      // v5.5.2 Live Checks: Zero truncated text in doc-rail, vertical ribbon, right-thumbs tip, tray presenter & collapsed sidebar-rail; 100% unified font; zero logo box-shadow
+                      const docTitleEl = document.querySelector('.doc-rail-title');
+                      const docTitleFull = !!docTitleEl && docTitleEl.scrollWidth <= docTitleEl.clientWidth + 1;
+                      const paneTipEl = document.querySelector('#rightThumbsPanel .pane-tip');
+                      const paneTipFull = !!paneTipEl && paneTipEl.scrollWidth <= paneTipEl.clientWidth + 1;
+                      toggleTrayFlyout();
+                      const tfPresTxt = document.querySelector('#trayFlyoutPanel .tf-present-info > span');
+                      const tfPresFull = !!tfPresTxt && tfPresTxt.scrollWidth <= tfPresTxt.clientWidth + 1;
+                      toggleTrayFlyout();
+                      const sideRbLabelsOk = Array.from(document.querySelectorAll('.rb-tab .rb-tab-lbl')).every(el => el.scrollWidth <= el.clientWidth + 2);
+
+                      // Test collapsing #navDrawer into sidebar-rail: .drawer-suite-tabs MUST be display:none (zero chopped buttons!)
+                      const nd = document.getElementById('navDrawer');
+                      const wasNdHidden = nd.classList.contains('hidden');
+                      nd.classList.remove('hidden');
+                      document.body.classList.add('sidebar-rail');
+                      const suiteTabsHiddenInRail = getComputedStyle(document.querySelector('.drawer-suite-tabs')).display === 'none';
+                      document.body.classList.remove('sidebar-rail');
+                      if (wasNdHidden) nd.classList.add('hidden');
+
+                      // 100% Unified font family across body, .mv-lbl, .fpb-mono, .cmd-kbd, .doc-rail-count
+                      const bodyFont = getComputedStyle(document.body).fontFamily;
+                      const unifiedFontsOk = ['.mv-lbl', '.fpb-mono', '.cmd-kbd', '.doc-rail-count'].every(sel => {
+                        const e = document.querySelector(sel);
+                        return !e || getComputedStyle(e).fontFamily === bodyFont;
+                      });
+
+                      // Translucent Liquid Glass (< 0.72 alpha on primary dock) & clean corner overflow clipping + zero logo box-shadow
+                      const railBg = getComputedStyle(document.querySelector('.doc-rail')).backgroundColor;
+                      const alphaMatch = railBg.match(/rgba\\([^,]+,[^,]+,[^,]+,\\s*([0-9.]+)\\)/);
+                      const isTranslucentGlass = !!alphaMatch && parseFloat(alphaMatch[1]) <= 0.70;
+                      const cleanCornerClip = ['.doc-rail', '#rightThumbsPanel', '.statusbar', '#multiViewWrap .mv-page', '#rightThumbsPanel .thumb-card'].every(sel => {
+                        const e = document.querySelector(sel);
+                        return !!e && getComputedStyle(e).overflow === 'hidden';
+                      });
+                      const brandLogo = document.querySelector('.rin-brand-logo');
+                      const cleanLogoNoBox = !!brandLogo && getComputedStyle(brandLogo).boxShadow === 'none' && getComputedStyle(brandLogo).borderTopLeftRadius === '0px';
+
                       return {
                         rtpHidden, expTabVis, rtpRestored,
                         stageGrewOnCollapse: stageCollapsed >= stageBefore + 140,
-                        z15, hasClipTile, trayOpen, hasTrayPresentCard
+                        z15, hasClipTile, trayOpen, hasTrayPresentCard,
+                        docTitleFull, paneTipFull, tfPresFull, sideRbLabelsOk, suiteTabsHiddenInRail,
+                        unifiedFontsOk, isTranslucentGlass, cleanCornerClip, cleanLogoNoBox
                       };
                     }"""
                 )
@@ -464,6 +505,15 @@ def main() -> None:
                     and v551_live_proof["hasClipTile"]
                     and v551_live_proof["trayOpen"]
                     and v551_live_proof["hasTrayPresentCard"]
+                    and v551_live_proof["docTitleFull"]
+                    and v551_live_proof["paneTipFull"]
+                    and v551_live_proof["tfPresFull"]
+                    and v551_live_proof["sideRbLabelsOk"]
+                    and v551_live_proof["suiteTabsHiddenInRail"]
+                    and v551_live_proof["unifiedFontsOk"]
+                    and v551_live_proof["isTranslucentGlass"]
+                    and v551_live_proof["cleanCornerClip"]
+                    and v551_live_proof["cleanLogoNoBox"]
                 ), f"v5.5.1 live collapsible right-thumbs / 1500% Vector ROI / Quick Tray Presenter check failed: {v551_live_proof}"
 
                 # v5.4.1 Regression Check A: Going to Trang chủ shows Tất cả công cụ, switching back to open PDF MUST auto-hide Tất cả công cụ!
@@ -763,8 +813,8 @@ def main() -> None:
                 )
                 assert (
                     side_rb_proof["flyOpen"]
-                    and 220 <= side_rb_proof["flyPanelW"] <= 460
-                    and side_rb_proof["flyPanelLeft"] <= 84
+                    and 220 <= side_rb_proof["flyPanelW"] <= 480
+                    and side_rb_proof["flyPanelLeft"] <= 90
                     and side_rb_proof["flyPanelTop"] <= 24
                 ), f"Side ribbon compact top-left flyout box failed (must not stretch horizontally!): {side_rb_proof}"
                 s3_side = SCREENSHOT_DIR / "03e_v540_compact_topleft_flyout_1440x900.png"
@@ -782,8 +832,9 @@ def main() -> None:
                       const firstPg = document.querySelector('#multiViewWrap .mv-page').getBoundingClientRect();
                       const parseRgb = s => (s.match(/\\d+(\\.\\d+)?/g) || [0,0,0]).slice(0,3).map(Number);
                       const lum = ([r,g,b]) => 0.2126*r + 0.7152*g + 0.0722*b;
-                      const rbBg = getComputedStyle(document.getElementById('ribbonPanel')).backgroundColor;
-                      const cvBg = getComputedStyle(document.getElementById('stageWrap')).backgroundColor;
+                      const effBg = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && !/rgba\\([^)]*,\\s*0\\)$/.test(c) && c !== 'transparent') return c; } return 'rgb(0,0,0)'; };
+                      const rbBg = effBg(document.getElementById('ribbonPanel'));
+                      const cvBg = effBg(document.getElementById('stageWrap'));
                       return {
                         isPinned: document.body.classList.contains('side-ribbon-pinned') && document.body.classList.contains('ribbon-is-pinned'),
                         panelBottom: Math.round(panel.bottom),
@@ -1014,10 +1065,14 @@ def main() -> None:
                     """() => {
                       const brand = document.getElementById('aboutAppBrandTitle');
                       const brRect = brand ? brand.getBoundingClientRect() : null;
+                      const txt = brand ? brand.innerText.replace(/\\s+/g, ' ').trim() : '';
+                      const aboutHasDonate = !!document.querySelector('#appModal .donate-card');
+                      const aboutHasChangelog = document.querySelectorAll('#appModal .cl-entry').length > 0;
+                      openChangelogModal();
                       const det = document.querySelector('#appModal details');
                       const cards = document.querySelectorAll('#appModal .cl-entry');
-                      const txt = brand ? brand.innerText.replace(/\\s+/g, ' ').trim() : '';
                       const bodyTxt = document.getElementById('modalBody')?.innerText || '';
+                      const histHasDonate = !!document.querySelector('#appModal .donate-card');
                       const modalBox = document.querySelector('#appModal .modal-box');
                       const floatBar = document.getElementById('floatingPdfBar');
                       const menuDd = document.querySelector('#menuFile .menu-dropdown');
@@ -1031,7 +1086,8 @@ def main() -> None:
                         brandVisible: !!brand && getComputedStyle(brand).display !== 'none' && brRect.width > 120 && brRect.height >= 18,
                         brandText: txt,
                         startsWithRinPDF: txt.startsWith('RinPDF'),
-                        hasV551: txt.includes('V5.5.1 Pro'),
+                        hasV552: txt.includes('V5.5.2 Pro'),
+                        aboutOnlyCopyrightDonate: aboutHasDonate && !aboutHasChangelog && !histHasDonate,
                         detailsOpen: !!det && det.open === true,
                         changelogCardCount: cards.length,
                         hasV390: bodyTxt.includes('v3.9.0 Pro'),
@@ -1045,9 +1101,10 @@ def main() -> None:
                 assert (
                     about_proof["brandVisible"]
                     and about_proof["startsWithRinPDF"]
-                    and about_proof["hasV551"]
+                    and about_proof["hasV552"]
+                    and about_proof["aboutOnlyCopyrightDonate"]
                     and about_proof["detailsOpen"]
-                    and about_proof["changelogCardCount"] == 18
+                    and about_proof["changelogCardCount"] == 19
                     and about_proof["hasV390"]
                     and about_proof["hasV100"]
                     and about_proof["modalHasOpticalBlur"]

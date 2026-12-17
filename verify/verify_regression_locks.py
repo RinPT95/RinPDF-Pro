@@ -174,7 +174,7 @@ def lock_02_brand_author_no_pure_black_no_secrets() -> str:
 
 def lock_03_full_16_version_changelog_unclipped() -> str:
     expected_versions = [
-        "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
+        "v5.5.2 Pro", "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
         "v5.3.0 Pro", "v5.2.3 Pro", "v5.2.2 Pro", "v5.2.1 Pro",
         "v5.2.0 Pro", "v5.1.0 Pro", "v5.0.0 Pro", "v4.0.0 Pro",
         "v3.9.0 Pro", "v3.0.0 Pro", "v2.0.0 Pro", "v1.0.0 Pro",
@@ -185,9 +185,10 @@ def lock_03_full_16_version_changelog_unclipped() -> str:
         assert entry.get("date") and entry.get("badge") and entry.get("items"), f"Incomplete changelog entry: {entry}"
         assert "–" not in entry["version"] and "-" not in entry["version"], f"Merged version range forbidden: {entry['version']}"
 
-    about_fn = _extract_js_function(app_mod.HTML_TEMPLATE, "openAboutModal")
-    assert "max-height:260px" not in about_fn, "Nested max-height:260px clipping must remain removed from openAboutModal"
+    about_fn = _extract_js_function(app_mod.HTML_TEMPLATE, "openChangelogModal")
+    assert "max-height:260px" not in about_fn, "Nested max-height:260px clipping must remain removed from openChangelogModal"
     assert "<details open" in about_fn, "Previous versions <details open> must expand by default"
+    assert "_renderChangelogCardHtml" not in _extract_js_function(app_mod.HTML_TEMPLATE, "openAboutModal"), "About modal must show only copyright + Donate Cafe"
     return f"{len(got_versions)} distinct versions unclipped"
 
 
@@ -222,7 +223,7 @@ def lock_04_frozen_python311_vcpp_and_inno_uipi() -> str:
 def lock_05_direct_open_coldstart_and_tray_logo() -> str:
     src = _read_utf8(APP_PY)
     assert "started_at" in src and "18.0" in src, "Cold-start 18s grace period missing in _try_forward_to_running_instance"
-    assert 'TEMP_WORK_DIR / "rinpdf_logo_v551.ico"' in src and '"rinpdf_logo_v551.ico"' in src, "Active icon cache filename out of sync"
+    assert 'TEMP_WORK_DIR / "rinpdf_logo_v552.ico"' in src and '"rinpdf_logo_v552.ico"' in src, "Active icon cache filename out of sync"
 
     with tempfile.TemporaryDirectory() as td:
         pdf_p = (pathlib.Path(td).resolve()) / "Ho so Ban ve (2026).PDF"
@@ -456,13 +457,13 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         must_translate.extend(entry["items"])
     must_translate.extend([
         "4 trang", "6 trang", "8 trang", "10 trang", "12 trang",
-        "18 phiên bản",
-        "Các phiên bản cập nhật trước đó (17)",
+        "19 phiên bản",
+        "Các phiên bản cập nhật trước đó (18)",
         "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!",
         "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo",
         "Giao diện: Dark 2026 (Đổi)",
         "Xóa sạch toàn bộ siêu dữ liệu ẩn khỏi tệp PDF này?",
-        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.1",
+        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.2",
         "Bo góc mượt Squircle",
         "Bản vẽ",
         "Thu ẩn thanh Trang thu nhỏ sang mép phải",
@@ -569,6 +570,9 @@ def lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo() -> str:
         "--lg-refract-inset:",
         "--lg-pill-bg:",
         "--lg-spring:",
+        "--lg-glass-sheen:",
+        "--font-mono: var(--font-sans);",
+        "body.sidebar-rail .suite-tabs.drawer-suite-tabs",
         "cubic-bezier(0.22, 1, 0.36, 1)",
         "scale(0.96)",
         "opacity: 0.38",
@@ -625,7 +629,7 @@ def lock_24_cryptographic_signed_features_and_v551_upgrades() -> str:
     import sign_completed_features as sign_mod
 
     groups, count, seal_short = sign_mod.verify_manifest()
-    assert groups >= 10 and count >= 80, f"Expected >=80 signed symbols across >=10 groups, got {count}/{groups}"
+    assert groups >= 11 and count >= 108, f"Expected >=108 signed symbols across >=11 groups, got {count}/{groups}"
 
     # Mutation proof: verify_manifest MUST reject a tampered signature manifest!
     orig_data = json.loads(sign_mod.MANIFEST_PATH.read_text(encoding="utf-8-sig"))
@@ -690,7 +694,7 @@ def lock_24_cryptographic_signed_features_and_v551_upgrades() -> str:
 LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-01 Version Parity (11 Release Targets)", lock_01_version_parity),
     ("LOCK-02 Brand, Author, Zero #000000 & Zero Secrets", lock_02_brand_author_no_pure_black_no_secrets),
-    ("LOCK-03 Complete 18-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
+    ("LOCK-03 Complete 19-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
     ("LOCK-04 Frozen python311.dll + 5 VC++ DLLs + Inno UIPI", lock_04_frozen_python311_vcpp_and_inno_uipi),
     ("LOCK-05 Direct PDF Open, 18s Cold-Start & RGBA Logo", lock_05_direct_open_coldstart_and_tray_logo),
     ("LOCK-06 Safe Update Cleanup (%LOCALAPPDATA% Protected)", lock_06_safe_update_cleanup_preserves_local_install),
@@ -707,11 +711,11 @@ LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-17 Auto KB->MB & Space-Clean Filenames (No '_')", lock_17_kb_to_mb_and_space_clean_filenames),
     ("LOCK-18 Smart Compression Target Bands & TOC Preservation", lock_18_smart_compression_bands_and_toc_preservation),
     ("LOCK-19 Localhost DNS-Rebinding, CSRF, Thumbprint & Zip-Slip Guard", lock_19_localhost_csrf_thumbprint_and_zip_slip_security),
-    ("LOCK-20 Complete Bilingual VI<->EN & 18-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
+    ("LOCK-20 Complete Bilingual VI<->EN & 19-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
     ("LOCK-21 Windows .bat & PowerShell 5.1 Compatibility", lock_21_windows_bat_ps1_safety),
     ("LOCK-22 Unique DOM IDs & Embedded JS AST Syntax", lock_22_html_unique_dom_ids_and_js_syntax),
     ("LOCK-23 Liquid Glass Optical Tokens, SVG Icons & Squircle Logo", lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo),
-    ("LOCK-24 Cryptographic Feature Sign-Lock (84 Symbols) & v5.5.1", lock_24_cryptographic_signed_features_and_v551_upgrades),
+    ("LOCK-24 Cryptographic Feature Sign-Lock (108 Symbols) & v5.5.2", lock_24_cryptographic_signed_features_and_v551_upgrades),
 ]
 
 

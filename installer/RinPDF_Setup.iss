@@ -5,7 +5,7 @@
 ; =============================================================================
 #define MyAppName "RinPDF Pro"
 #ifndef MyAppVersion
-  #define MyAppVersion "5.5.1"
+  #define MyAppVersion "5.5.2"
 #endif
 #define MyAppPublisher "Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 #define MyAppURL "https://github.com/RinPT95/RinPDF-Pro"
@@ -201,6 +201,60 @@ begin
   begin
     Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-ClearIconCache', '', SW_HIDE, ewWaitUntilTerminated, ResCode);
     Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-show', '', SW_HIDE, ewWaitUntilTerminated, ResCode);
+  end;
+end;
+
+// Microsoft Edge WebView2 Runtime: bắt buộc để hiển thị giao diện. Máy mới / Windows 10 cũ có thể chưa có
+// -> tự phát hiện, tải bộ cài chính thức của Microsoft và cài im lặng. (VC++ runtime đã được đóng gói sẵn trong _internal.)
+const
+  WebView2ClientKey = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  WebView2SetupUrl = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+
+var
+  RuntimeDownloadPage: TDownloadWizardPage;
+
+function HasWebView2Version(RootKey: Integer; SubKey: String): Boolean;
+var
+  Ver: String;
+begin
+  Result := RegQueryStringValue(RootKey, SubKey, 'pv', Ver) and (Ver <> '') and (Ver <> '0.0.0.0');
+end;
+
+function IsWebView2RuntimeInstalled(): Boolean;
+begin
+  Result := HasWebView2Version(HKLM32, 'SOFTWARE\' + WebView2ClientKey);
+  if (not Result) and IsWin64 then
+    Result := HasWebView2Version(HKLM64, 'SOFTWARE\' + WebView2ClientKey);
+  if not Result then
+    Result := HasWebView2Version(HKCU, 'Software\' + WebView2ClientKey);
+end;
+
+procedure InitializeWizard();
+begin
+  RuntimeDownloadPage := CreateDownloadPage('Đang chuẩn bị thành phần hệ thống', 'Tự động tải và cài Microsoft Edge WebView2 Runtime còn thiếu trên máy...', nil);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  ResCode: Integer;
+begin
+  Result := True;
+  if (CurPageID = wpReady) and (not IsWebView2RuntimeInstalled()) then
+  begin
+    RuntimeDownloadPage.Clear;
+    RuntimeDownloadPage.Add(WebView2SetupUrl, 'MicrosoftEdgeWebview2Setup.exe', '');
+    RuntimeDownloadPage.Show;
+    try
+      try
+        RuntimeDownloadPage.Download;
+        Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResCode);
+      except
+        SuppressibleMsgBox('Không tải được Microsoft Edge WebView2 Runtime: ' + GetExceptionMessage + #13#10 +
+          'Vui lòng kết nối Internet hoặc cài thủ công tại ' + WebView2SetupUrl, mbError, MB_OK, IDOK);
+      end;
+    finally
+      RuntimeDownloadPage.Hide;
+    end;
   end;
 end;
 
