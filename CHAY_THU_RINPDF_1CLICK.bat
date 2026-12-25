@@ -1,11 +1,11 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title Chay Thu Nhanh RinPDF Pro v5.5.2 (1-Click Auto-Python ^& Launch)
+title Chay Thu Nhanh RinPDF Pro v5.5.3 (1-Click Auto-Python ^& Launch)
 pushd "%~dp0"
 
 echo ============================================================================
-echo   CHAY THU NHANH RINPDF PRO v5.5.2 ^(TU DONG DO/CAI PYTHON ^& MO UNG DUNG^)
+echo   CHAY THU NHANH RINPDF PRO v5.5.3 ^(TU DONG DO/CAI PYTHON ^& MO UNG DUNG^)
 echo ============================================================================
 echo.
 
@@ -33,8 +33,8 @@ if exist "%PY_PATH_FILE%" (
 if not defined PY_EXE (
     echo.
     echo [LOI] Khong the tim hoac tu dong tai Python 3.11 ^(vui long kiem tra ket noi Internet^).
-    echo Ban cung co the tai truc tiep bo cai Setup_RinPDF_Pro_v5.5.2.exe ^(chay ngay khong can Python^) tai:
-    echo   https://github.com/RinPT95/RinPDF-Pro/releases/tag/v5.5.2
+    echo Ban cung co the tai truc tiep bo cai Setup_RinPDF_Pro_v5.5.3.exe ^(chay ngay khong can Python^) tai:
+    echo   https://github.com/RinPT95/RinPDF-Pro/releases/tag/v5.5.3
     popd
     pause
     exit /b 1
@@ -85,7 +85,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [3/3] Dang khoi chay RinPDF Pro v5.5.2...
+echo [3/3] Dang khoi chay RinPDF Pro v5.5.3...
 if exist "%PYW_EXE%" (
     start "" "%PYW_EXE%" "src\rinpdf_app.py"
 ) else (

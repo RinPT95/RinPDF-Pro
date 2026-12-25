@@ -1086,7 +1086,7 @@ def main() -> None:
                         brandVisible: !!brand && getComputedStyle(brand).display !== 'none' && brRect.width > 120 && brRect.height >= 18,
                         brandText: txt,
                         startsWithRinPDF: txt.startsWith('RinPDF'),
-                        hasV552: txt.includes('V5.5.2 Pro'),
+                        hasV553: txt.includes('V5.5.3 Pro'),
                         aboutOnlyCopyrightDonate: aboutHasDonate && !aboutHasChangelog && !histHasDonate,
                         detailsOpen: !!det && det.open === true,
                         changelogCardCount: cards.length,
@@ -1101,10 +1101,10 @@ def main() -> None:
                 assert (
                     about_proof["brandVisible"]
                     and about_proof["startsWithRinPDF"]
-                    and about_proof["hasV552"]
+                    and about_proof["hasV553"]
                     and about_proof["aboutOnlyCopyrightDonate"]
                     and about_proof["detailsOpen"]
-                    and about_proof["changelogCardCount"] == 19
+                    and about_proof["changelogCardCount"] == 20
                     and about_proof["hasV390"]
                     and about_proof["hasV100"]
                     and about_proof["modalHasOpticalBlur"]

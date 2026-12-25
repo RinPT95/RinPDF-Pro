@@ -1,10 +1,10 @@
 {
   "schema": "rinpdf.completed-feature-signlock.v1",
-  "signed_app_version": "5.5.2 Pro",
+  "signed_app_version": "5.5.3 Pro",
   "algorithm": "AST/JS-Canonical-SHA256 + HMAC-SHA256",
   "group_count": 11,
   "locked_symbol_count": 108,
-  "manifest_seal_hmac_sha256": "1ec2cc9e15329c7c64bbbb38dd8759769b9ce5cc0e60d935b2b5eaf84708a9c2",
+  "manifest_seal_hmac_sha256": "33830aed48bf38ee6540819f90b31a7c4d51bef40789caa0ba2f35470f837c1b",
   "records": [
     {
       "group": "01_win_dwm_titlebar_and_native_fullscreen",
@@ -185,8 +185,8 @@
       "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
       "kind": "js",
       "symbol": "openThumbContextMenu",
-      "sha256": "54a56e53cc3309746a9792349478d6a5de58719a6d1480c509d532c319fa9647",
-      "signature_hmac_sha256": "1a98feb88f1df439978cab454a8b32b3a79019e0acd00cc078530a237cc47b80"
+      "sha256": "e037a122a6e2f87344f25c2b46f61905cb6f4f891b94f0a32bc636247ccedeaf",
+      "signature_hmac_sha256": "8d034c8cf16da2603d2de01962696aea2f5f33e8b811d92708ce66779924a34f"
     },
     {
       "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
@@ -213,8 +213,8 @@
       "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
       "kind": "js",
       "symbol": "_computeViewerPageBox",
-      "sha256": "bca7d8dccf55ef764da579464d6d98848d462f2d7e1653bccfef99f4cd29ee81",
-      "signature_hmac_sha256": "19a5085534b402d4a6b7c1512fd0f61c5bbe1d5b5056d1fec918e52d2a3876e9"
+      "sha256": "2f795701b007f222c6cdc41c73047869734b92d9532c3c73ddc597cfe173426f",
+      "signature_hmac_sha256": "931ff91956e1f77547bc7d428603bed6301ea9a4e3edc4f021192f621afdc522"
     },
     {
       "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
@@ -276,8 +276,8 @@
       "group": "04_cad_2000_vector_roi_zoom_mmb_pan_and_smooth_swap",
       "kind": "js",
       "symbol": "renderMultiPageView",
-      "sha256": "534d8eded6083161fadea08009a5033908fdf7b9d87a24bac846b5eed20d8df7",
-      "signature_hmac_sha256": "eae0a15c53bbed738aa04b98f898f916d8db5832651af75864d14a0000cdd61a"
+      "sha256": "9ab407551a823aeb3fd95e56c3d5c96881876bc47ff28268783b5131fd4497f4",
+      "signature_hmac_sha256": "592d42817c7e03de78b17cc47f61143cb5f9bb9cb0e41b32971acc30deee148c"
     },
     {
       "group": "05_pro_pdf_presenter_suite_and_quick_tray",
@@ -500,8 +500,8 @@
       "group": "07_smart_compression_naming_and_original_print",
       "kind": "py",
       "symbol": "_compress_pdf_smart",
-      "sha256": "f932c54b356a9542d4054ee08db3ce2aa9d8fa01d37947f6dd214f18a8aaf547",
-      "signature_hmac_sha256": "a35d9d487eadd71e29c47dcb272d94a0730134e402b7466b5f36fe7caf83f964"
+      "sha256": "83662d6eb7d4c1b887b99b958a90a9bc3a887c19125c379eed1027a58e2a3805",
+      "signature_hmac_sha256": "f64a8d576a2a92e5692bdc1e5f4fc3c2fe53a93d321c736d104310bc63b05ddc"
     },
     {
       "group": "07_smart_compression_naming_and_original_print",
@@ -745,15 +745,15 @@
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
       "kind": "js",
       "symbol": "renderUpdateModalContent",
-      "sha256": "1bcb5a833039544cecfc72a52ed6b8139ffee62c2f441ef5982b3fab188cdf66",
-      "signature_hmac_sha256": "4dfdf65ab0693577edb9a536a15ef73d927bbcb65fde09f81731796f3d4b91af"
+      "sha256": "109a4144880597caf1c12733140cda328a7185f305394d2c583411877666aab4",
+      "signature_hmac_sha256": "ace601f58c17b7ac5db792f1cd5e1a97ca5e8f833cfa7d5d261a278f00414dc3"
     },
     {
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
       "kind": "js",
       "symbol": "openAboutModal",
-      "sha256": "0378a27396517006e9ae40224e27a6e9946bd82bbcaf47dddac538afc02e86d5",
-      "signature_hmac_sha256": "1cbcad43607ab0e1bd1c9d844ef893132835385b2fe9dce0270d6287cd36384f"
+      "sha256": "ddf597fd6df9c4e8f986dec1a26de5fffae2f01e1e320a324cb84b7398c8d948",
+      "signature_hmac_sha256": "143087054f0bb533f1edd49642bf09391d5a14a88d62adbd4729f6ffe46143ae"
     },
     {
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",

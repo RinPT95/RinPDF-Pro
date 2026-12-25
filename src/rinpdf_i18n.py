@@ -2189,8 +2189,10 @@ EN_UI = {
  "không cần xoay": "no rotation needed",
  "chuyển trang": "switch slide",
  "Bản 5.5.1": "v5.5.1 Build",
+ "Bản 5.5.2": "v5.5.2 Build",
  "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.2": "RinPDF Pro v5.5.2 Tool & Navigation Shortcuts",
  "RinPDF Pro v5.5.2 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt": "RinPDF Pro v5.5.2 — Liquid Glass UI, 2000% 120fps CAD Blueprint Viewer, Editing, USB Token/VGCA Digital Signing & Vietnamese AI Vision PDF Conversion",
+ "RinPDF Pro v5.5.3 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt": "RinPDF Pro v5.5.3 — Liquid Glass UI, 2000% 120fps CAD Blueprint Viewer, Editing, USB Token/VGCA Digital Signing & Vietnamese AI Vision PDF Conversion",
  "Sửa lỗi cắt chữ khi thu nhỏ thanh công cụ; đồng bộ Liquid Glass và phông chữ": "Fixed clipped text in collapsed toolbars; unified Liquid Glass styling and fonts",
  "Sửa Cắt lề, thêm lựa chọn áp dụng cho trang hiện tại hoặc toàn bộ": "Fixed Crop, with an option to apply to the current page or all pages",
  "Trích xuất trang ra tệp PDF chuẩn; lưu tệp sau chỉnh sửa ổn định hơn": "Extract pages now saves a valid PDF; more reliable saving after edits",
@@ -2247,7 +2249,22 @@ EN_UI = {
  "Sao chép ảnh": "Copy image",
  "Đã sao chép ảnh vào Clipboard": "Image copied to Clipboard",
  "Bản quyền & Donate Cafe": "Copyright & Donate Cafe",
- "Lưu nơi khác": "Save elsewhere"
+ "Lưu nơi khác": "Save elsewhere",
+ "Gộp các trang đã chọn thành 1 tệp": "Merge selected pages into 1 file",
+ "Tách mỗi": "Split every",
+ "trang thành 1 tệp": "pages into 1 file",
+ "Tách trang thành tệp mới": "Split pages into new files",
+ "Không khởi động được tác vụ nén": "Could not start the compression task",
+ "Mất kết nối tác vụ nén": "Lost connection to the compression task",
+ "Nén thất bại": "Compression failed",
+ "Đang nén PDF": "Compressing PDF",
+ "Số trang mỗi tệp phải từ 1 trở lên": "Pages per file must be 1 or more",
+ "Vui lòng chọn ít nhất 1 trang hợp lệ để tách": "Please select at least 1 valid page to split",
+ "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.3": "RinPDF Pro v5.5.3 Tool & Navigation Shortcuts",
+ "Sửa cục tẩy khi phóng to và hiển thị trang sau khi cắt lề": "Fixed the eraser when zoomed in and page display after cropping",
+ "Thêm tách mỗi N trang thành tệp PDF mới": "Added splitting every N pages into new PDF files",
+ "Nén PDF chạy nền, nhanh hơn 2–3 lần, hết lỗi lúc được lúc không": "PDF compression runs in the background, 2–3x faster, no more intermittent failures",
+ "Mở tệp và rê cục tẩy mượt hơn": "Smoother file opening and eraser dragging"
 }
 
 EN_PATTERNS = [
@@ -3658,5 +3675,17 @@ EN_PATTERNS = [
  [
   "phát hành {0}",
   "released {0}"
+ ],
+ [
+  "Đang nén thông minh theo dải dung lượng mục tiêu (giữ chữ sắc nét)... {0} s",
+  "Smart compressing to the target size range (keeping text sharp)... {0} s"
+ ],
+ [
+  "Đã tách {0} trang thành {1} tệp PDF (mỗi tệp tối đa {2} trang)",
+  "Split {0} pages into {1} PDF files (up to {2} pages each)"
+ ],
+ [
+  "Không thể tạo bản chụp an toàn để nén: {0}",
+  "Could not create a safe snapshot for compression: {0}"
  ]
 ]

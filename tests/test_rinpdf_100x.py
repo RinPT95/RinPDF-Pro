@@ -513,10 +513,10 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertGreaterEqual(r_cln.get("removed_count", 0), 1)
 
         # 4. v5.5.1 Liquid Glass UI, DWM TitleBar/Fullscreen, 2000% Vector ROI Zoom, 18-Version Changelog & Repo invariants
-        self.assertEqual(app_mod.APP_VERSION, "5.5.2 Pro")
+        self.assertEqual(app_mod.APP_VERSION, "5.5.3 Pro")
         self.assertEqual(app_mod.GITHUB_REPO, "RinPDF-Pro")
-        self.assertEqual(len(app_mod.APP_CHANGELOG), 19)
-        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.2 Pro")
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 20)
+        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.3 Pro")
         self.assertEqual(app_mod.APP_CHANGELOG[-1]["version"], "v1.0.0 Pro")
         self.assertIn("v3.9.0 Pro", [c["version"] for c in app_mod.APP_CHANGELOG])
         html = app_mod.HTML_TEMPLATE
@@ -589,7 +589,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn("WindowsApps", ps_helper)
         for bat_name in ("CHAY_THU_RINPDF_1CLICK.bat", "BUILD_SETUP_1CLICK.bat", "BUILD_PORTABLE_EXE.bat"):
             bat_txt = (repo_root / bat_name).read_text(encoding="utf-8-sig")
-            self.assertIn("v5.5.2", bat_txt, msg=bat_name)
+            self.assertIn("v5.5.3", bat_txt, msg=bat_name)
             self.assertIn(r"tools\ensure_python.ps1", bat_txt, msg=bat_name)
             self.assertNotIn("where python", bat_txt, msg=bat_name)
 
@@ -783,6 +783,88 @@ class RinPDF100xTestSuite(unittest.TestCase):
         iss = (pathlib.Path(__file__).resolve().parents[1] / "installer" / "RinPDF_Setup.iss").read_text(encoding="utf-8-sig")
         self.assertIn("IsWebView2RuntimeInstalled", iss)
         self.assertIn("MicrosoftEdgeWebview2Setup.exe", iss)
+
+    def test_11_v553_split_every_n_async_compress_eraser_crop_open(self):
+        # 1. Tách mỗi N trang thành nhiều tệp: 7 trang, mỗi 3 → 3/3/1, đúng thứ tự
+        info = self._open_pdf_in_session(self._make_sample_pdf("Tach Moi N.pdf", pages=7))
+        did = info["doc_id"]
+        r = self.client.post(f"/api/doc/{did}/split_pages", json={"every": 3}).get_json()
+        self.assertTrue(r.get("success"), msg=str(r))
+        self.assertEqual(len(r["files"]), 3)
+        for f, (cnt, first) in zip(r["files"], ((3, 1), (3, 4), (1, 7))):
+            with fitz.open(app_mod.RESULT_FILES[f["file_id"]]["path"]) as d:
+                self.assertEqual(len(d), cnt)
+                self.assertIn(f"Trang {first}", d[0].get_text().replace("\xa0", " "))
+        r2 = self.client.post(f"/api/doc/{did}/split_pages", json={"range": "2-5", "every": 2}).get_json()
+        self.assertEqual([f["file_id"] in app_mod.RESULT_FILES for f in r2["files"]], [True, True])
+        with fitz.open(app_mod.RESULT_FILES[r2["files"][1]["file_id"]]["path"]) as d:
+            self.assertEqual(len(d), 2)
+            self.assertIn("Trang 4", d[0].get_text().replace("\xa0", " "))
+        self.assertEqual(self.client.post(f"/api/doc/{did}/split_pages", json={"every": 0}).status_code, 400)
+
+        # 2. Nén chạy nền: trả job_id ngay, thăm dò tới khi xong, không bao giờ tăng dung lượng
+        rj = self.client.post(f"/api/doc/{did}/compress_doc", json={"level": "low", "async": True}).get_json()
+        self.assertTrue(rj.get("success") and rj.get("job_id"), msg=str(rj))
+        st = {}
+        for _ in range(600):
+            st = self.client.get(f"/api/job/{rj['job_id']}/status").get_json()
+            if st.get("status") != "running":
+                break
+            time.sleep(0.1)
+        self.assertEqual(st.get("status"), "done", msg=str(st))
+        self.assertLessEqual(st["result"]["new_kb"], st["result"]["orig_kb"])
+        self.assertFalse(list(app_mod.TEMP_WORK_DIR.glob(f"cmpsnap_{rj['job_id']}.pdf")))
+
+        # 3. Song song hoá nén ảnh cho kết quả giống hệt tuần tự
+        from PIL import Image
+        import numpy as np
+        rng = np.random.default_rng(3)
+        src = fitz.open()
+        for _k in range(5):
+            buf = io.BytesIO()
+            Image.fromarray(rng.integers(200, 255, (900, 700, 3), dtype=np.uint8)).save(buf, "JPEG", quality=95)
+            pg = src.new_page(width=595, height=842)
+            pg.insert_image(pg.rect, stream=buf.getvalue())
+        raw = src.tobytes()
+        src.close()
+        outs = []
+        orig_cnt = app_mod.os.cpu_count
+        for cores in (1, 4):
+            app_mod.os.cpu_count = lambda c=cores: c
+            try:
+                with fitz.open(stream=raw, filetype="pdf") as d:
+                    n = app_mod._recompress_pdf_images_in_doc(d, 600, 60)
+                    outs.append((n, [d.extract_image(im[0])["image"] for p in d for im in p.get_images(full=True)]))
+            finally:
+                app_mod.os.cpu_count = orig_cnt
+        self.assertEqual(outs[0][0], 5)
+        self.assertEqual(outs[0], outs[1])
+
+        # 4. Giao diện: tẩy hiển thị trên ô HD khi phóng to, canvas phủ giới hạn 16 Mpx, cắt lề không ép tỷ lệ tối thiểu
+        html = app_mod.HTML_TEMPLATE
+        self.assertRegex(html, r"#overlayCanvas \{[^}]*z-index: 3;")
+        self.assertIn("const OVERLAY_MAX_PX = 16e6;", html)
+        self.assertLess(html.index("const OVERLAY_MAX_PX"), html.index("function syncOverlaySize("))
+        box_fn = html[html.index("function _computeViewerPageBox("):html.index("function _computeViewerPageBox(") + 3000]
+        self.assertIn("const pw = Math.max(1, Number((pInfo && pInfo.width_pt)", box_fn)
+        self.assertIn("const ph = Math.max(1, Number((pInfo && pInfo.height_pt)", box_fn)
+        for needle in ('name="extMode"', 'id="extEvery"', "Tách trang thành tệp mới...", "split_pages", "async: true"):
+            self.assertIn(needle, html)
+
+        # 5. Mở tệp nhanh: ghi danh sách tệp gần đây không chặn luồng mở tệp
+        saved = []
+        orig_save, orig_sup = app_mod.save_config, app_mod._SUPPRESS_RECENT_FILES
+        app_mod.save_config = lambda cfg: (time.sleep(0.3), saved.append(cfg))
+        app_mod._SUPPRESS_RECENT_FILES = False
+        try:
+            t0 = time.perf_counter()
+            app_mod.add_recent_file(str(self.tmp_path / "Recent Async.pdf"))
+            self.assertLess(time.perf_counter() - t0, 0.1)
+            app_mod._CONFIG_WRITER.submit(lambda: None).result(timeout=5)
+            self.assertTrue(saved and saved[-1]["recent_files"][0]["name"] == "Recent Async.pdf")
+        finally:
+            app_mod.save_config, app_mod._SUPPRESS_RECENT_FILES = orig_save, orig_sup
+            app_mod.CONFIG["recent_files"] = [x for x in app_mod.CONFIG.get("recent_files", []) if x.get("name") != "Recent Async.pdf"]
 
 
 if __name__ == "__main__":

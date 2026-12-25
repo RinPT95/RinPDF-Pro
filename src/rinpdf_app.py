@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
 ===============================================================================
-RinPDF Pro v5.5.2 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
+RinPDF Pro v5.5.3 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
 Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
 Facebook: https://www.facebook.com/rinnpham.81/
 Donate Cafe: 6696669669 — MB Bank (Ngân hàng TMCP Quân Đội)
@@ -248,7 +248,7 @@ except Exception:
 # CẤU HÌNH HỆ THỐNG, BẢN QUYỀN & NHẬT KÝ CẬP NHẬT
 # ==============================================================================
 APP_NAME = "RinPDF"
-APP_VERSION = "5.5.2 Pro"
+APP_VERSION = "5.5.3 Pro"
 COPYRIGHT_TEXT = "Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 FACEBOOK_URL = "https://www.facebook.com/rinnpham.81/"
 GITHUB_OWNER = "RinPT95"
@@ -288,9 +288,20 @@ DONATE_INFO = {
 
 APP_CHANGELOG = [
     {
+        "version": "v5.5.3 Pro",
+        "date": "24/12/2026",
+        "badge": "Mới nhất",
+        "items": [
+            "Sửa cục tẩy khi phóng to và hiển thị trang sau khi cắt lề.",
+            "Thêm tách mỗi N trang thành tệp PDF mới.",
+            "Nén PDF chạy nền, nhanh hơn 2–3 lần, hết lỗi lúc được lúc không.",
+            "Mở tệp và rê cục tẩy mượt hơn."
+        ]
+    },
+    {
         "version": "v5.5.2 Pro",
         "date": "17/12/2026",
-        "badge": "Mới nhất",
+        "badge": "Bản 5.5.2",
         "items": [
             "Sửa lỗi cắt chữ khi thu nhỏ thanh công cụ; đồng bộ Liquid Glass và phông chữ.",
             "Sửa Cắt lề, thêm lựa chọn áp dụng cho trang hiện tại hoặc toàn bộ.",
@@ -1109,7 +1120,11 @@ def add_recent_file(file_path: str) -> None:
     recents = [r for r in CONFIG.get("recent_files", []) if r.get("path") != p]
     recents.insert(0, {"name": name, "path": p, "time": datetime.now().strftime("%H:%M %d/%m/%Y")})
     CONFIG["recent_files"] = recents[:12]
-    save_config(CONFIG)
+    _CONFIG_WRITER.submit(lambda: save_config(dict(CONFIG)))
+
+
+# 1 luồng ghi tuần tự (FIFO): lưu danh sách tệp gần đây không chặn request mở tệp vì fsync
+_CONFIG_WRITER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="RinConfigWriter")
 
 
 def get_output_dir() -> Path:
@@ -10641,6 +10656,41 @@ def api_doc_extract_pages(doc_id):
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/doc/<doc_id>/split_pages", methods=["POST"])
+def api_doc_split_pages(doc_id):
+    """Tách tài liệu: cứ mỗi N trang (trong khoảng đã chọn, mặc định toàn bộ) thành 1 tệp PDF riêng."""
+    info = OPEN_DOCS.get(doc_id)
+    if not info or not os.path.exists(info["path"]):
+        return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        every = int(data.get("every") or 0)
+    except (TypeError, ValueError):
+        every = 0
+    if every < 1:
+        return jsonify({"success": False, "error": "Số trang mỗi tệp phải từ 1 trở lên."}), 400
+    base = os.path.splitext(info["filename"])[0]
+    try:
+        files = []
+        with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(info["path"]) as src:
+            indices = parse_page_ranges_0based((data.get("range") or "").strip(), len(src))
+            if not indices:
+                return jsonify({"success": False, "error": "Vui lòng chọn ít nhất 1 trang hợp lệ để tách."}), 400
+            for n, start in enumerate(range(0, len(indices), every), 1):
+                out_path = unique_output_path(f"{base} phần {n}.pdf")
+                with fitz.open() as dst:
+                    for idx in indices[start:start + every]:
+                        dst.insert_pdf(src, from_page=idx, to_page=idx)
+                    dst.save(out_path, garbage=3, deflate=True)
+                files.append(register_result(out_path))
+        res = dict(files[0])
+        res["files"] = files
+        res["message"] = f"Đã tách {len(indices)} trang thành {len(files)} tệp PDF (mỗi tệp tối đa {every} trang)!"
+        return jsonify(res)
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route("/api/doc/<doc_id>/delete_pages_now", methods=["POST"])
 def api_doc_delete_pages_now(doc_id):
     """Xóa ngay 1 hoặc nhiều trang bất kỳ theo chỉ số (hỗ trợ Hoàn tác Ctrl+Z, bảo toàn khóa RWLock)."""
@@ -12339,51 +12389,84 @@ def _recompress_pdf_images_in_doc(
     """Nén chọn lọc từng ảnh XObject bên trong PDF với kiểm soát sắc nét chữ (4:4:4 subsampling=0 & tăng tương phản biên chữ), bỏ qua ảnh có SMask trong suốt."""
     if not HAS_PIL:
         return 0
+
+    def _encode_one(raw_b):
+        # Chỉ xử lý Pillow thuần (resize/encode/decode nhả GIL) → chạy song song an toàn, kết quả giống hệt tuần tự
+        try:
+            orig_len = len(raw_b)
+            pil_im = Image.open(io.BytesIO(raw_b))
+            if pil_im.mode == "1" and orig_len < 65536:
+                return None
+            if pil_im.mode in ("RGBA", "LA") or (pil_im.mode == "P" and "transparency" in pil_im.info):
+                return None
+            im_work = pil_im.convert("RGB") if pil_im.mode not in ("RGB", "L") else pil_im.copy()
+            w, h = im_work.size
+            if max(w, h) > max_px:
+                im_work.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+            if allow_gray_auto and im_work.mode == "RGB" and HAS_NUMPY:
+                arr_s = np.asarray(im_work)[::6, ::6, :]
+                max_diff = int(np.max(np.abs(arr_s[:, :, 0].astype(np.int16) - arr_s[:, :, 1].astype(np.int16))))
+                max_diff2 = int(np.max(np.abs(arr_s[:, :, 1].astype(np.int16) - arr_s[:, :, 2].astype(np.int16))))
+                if max(max_diff, max_diff2) <= 16:
+                    im_work = im_work.convert("L")
+            if sharpen_text:
+                try:
+                    im_work = ImageEnhance.Sharpness(im_work).enhance(1.16)
+                except Exception:
+                    pass
+            out_buf = io.BytesIO()
+            sub_val = int(subsampling) if im_work.mode == "RGB" else 0
+            im_work.save(out_buf, format="JPEG", quality=int(jpeg_quality), optimize=True, subsampling=sub_val)
+            new_b = out_buf.getvalue()
+            return new_b if len(new_b) < int(orig_len * max_keep_ratio) else None
+        except Exception:
+            return None
+
     replaced_cnt = 0
     seen_xrefs = set()
-    for page in doc:
-        for im_info in (page.get_images(full=True) or []):
-            xref = int(im_info[0])
-            smask = int(im_info[1]) if len(im_info) > 1 else 0
-            if xref <= 0 or xref in seen_xrefs or smask != 0:
-                continue
-            seen_xrefs.add(xref)
-            try:
-                ext_im = doc.extract_image(xref)
-                raw_b = ext_im.get("image") if isinstance(ext_im, dict) else None
+    workers = max(1, min(4, os.cpu_count() or 1))
+    batch = []  # (page, xref, raw_b) — gom theo lô nhỏ để giới hạn RAM; mọi thao tác fitz vẫn tuần tự trên luồng gọi
+
+    def _flush(pool):
+        nonlocal replaced_cnt
+        results = list(pool.map(_encode_one, [b[2] for b in batch])) if pool else [_encode_one(b[2]) for b in batch]
+        for (pg, xr, _raw), new_b in zip(batch, results):
+            if new_b:
+                try:
+                    pg.replace_image(xr, stream=new_b)
+                    replaced_cnt += 1
+                except Exception:
+                    pass
+        batch.clear()
+
+    pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="RinImgCmp") if workers > 1 else None
+    try:
+        for page in doc:
+            for im_info in (page.get_images(full=True) or []):
+                xref = int(im_info[0])
+                smask = int(im_info[1]) if len(im_info) > 1 else 0
+                if xref <= 0 or xref in seen_xrefs or smask != 0:
+                    continue
+                seen_xrefs.add(xref)
+                try:
+                    ext_im = doc.extract_image(xref)
+                    raw_b = ext_im.get("image") if isinstance(ext_im, dict) else None
+                except Exception:
+                    continue
                 if not raw_b or len(raw_b) < 4096:
                     continue
-                orig_len = len(raw_b)
-                pil_im = Image.open(io.BytesIO(raw_b))
-                if pil_im.mode == "1" and orig_len < 65536:
-                    continue
-                if pil_im.mode in ("RGBA", "LA") or (pil_im.mode == "P" and "transparency" in pil_im.info):
-                    continue
-                im_work = pil_im.convert("RGB") if pil_im.mode not in ("RGB", "L") else pil_im.copy()
-                w, h = im_work.size
-                if max(w, h) > max_px:
-                    im_work.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
-                if allow_gray_auto and im_work.mode == "RGB" and HAS_NUMPY:
-                    arr_s = np.asarray(im_work)[::6, ::6, :]
-                    max_diff = int(np.max(np.abs(arr_s[:, :, 0].astype(np.int16) - arr_s[:, :, 1].astype(np.int16))))
-                    max_diff2 = int(np.max(np.abs(arr_s[:, :, 1].astype(np.int16) - arr_s[:, :, 2].astype(np.int16))))
-                    if max(max_diff, max_diff2) <= 16:
-                        im_work = im_work.convert("L")
-                if sharpen_text:
-                    try:
-                        im_work = ImageEnhance.Sharpness(im_work).enhance(1.16)
-                    except Exception:
-                        pass
-                out_buf = io.BytesIO()
-                sub_val = int(subsampling) if im_work.mode == "RGB" else 0
-                im_work.save(out_buf, format="JPEG", quality=int(jpeg_quality), optimize=True, subsampling=sub_val)
-                new_b = out_buf.getvalue()
-                if len(new_b) < int(orig_len * max_keep_ratio):
-                    page.replace_image(xref, stream=new_b)
-                    replaced_cnt += 1
-            except Exception:
-                continue
+                batch.append((page, xref, raw_b))
+                if len(batch) >= workers * 2:
+                    _flush(pool)
+        if batch:
+            _flush(pool)
+    finally:
+        if pool:
+            pool.shutdown(wait=True)
     return replaced_cnt
+
+
+COMPRESS_SAMPLE_PAGES = 6
 
 
 def _compress_pdf_smart(src_path: str, out_path: Path, level: str = "medium") -> Tuple[int, int, str]:
@@ -12470,42 +12553,80 @@ def _compress_pdf_smart(src_path: str, out_path: Path, level: str = "medium") ->
                     (1360, 50, 2, True, True, 540),
                 ],
             }
-            prev_under: Optional[Tuple[int, int, int, bool, bool, float]] = None
-            hit_band = (min_red <= red1 <= max_red)
-            for idx, (m_px, jq, sub_s, gray_ok, sh_ok, q_rank) in enumerate(ladders[lvl]):
-                if hit_band:
-                    break
-                ci = tmp_dir / f"c2_{lvl}_{idx}.pdf"
-                with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(src_path) as d_step:
+            def _ladder_pass(lad_src: str, params: Tuple[int, int, int, bool, bool, int], dst_p: Path) -> int:
+                m_px, jq, sub_s, gray_ok, sh_ok, _qr = params
+                with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(lad_src) as d_step:
                     rep = _recompress_pdf_images_in_doc(
                         d_step, max_px=m_px, jpeg_quality=jq,
                         allow_gray_auto=gray_ok, subsampling=sub_s, sharpen_text=sh_ok
                     )
-                    if rep <= 0 and idx > 0 and prev_under is None:
-                        continue
-                    szi = _optimize_and_save_doc(d_step, ci)
-                if szi < orig_size and ci.exists():
-                    cand_files.append((f"smart_images_q{jq}", ci, q_rank))
-                redi = 1.0 - (szi / max(orig_size, 1))
-                if min_red <= redi <= max_red:
-                    hit_band = True
-                    break
-                if redi < min_red:
-                    prev_under = (m_px, jq, sub_s, gray_ok, sh_ok, redi)
-                elif redi > max_red and prev_under is not None:
-                    # Nội suy trung điểm chất lượng để đưa tỷ lệ giảm về đúng giữa dải mục tiêu!
-                    mid_px = int((prev_under[0] + m_px) // 2)
-                    mid_q = int((prev_under[1] + jq) // 2)
-                    cm = tmp_dir / f"c2_{lvl}_mid_{idx}.pdf"
-                    with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(src_path) as d_mid:
-                        _recompress_pdf_images_in_doc(
-                            d_mid, max_px=mid_px, jpeg_quality=mid_q,
-                            allow_gray_auto=gray_ok, subsampling=prev_under[2], sharpen_text=sh_ok
-                        )
-                        szm = _optimize_and_save_doc(d_mid, cm)
-                    if szm < orig_size and cm.exists():
-                        cand_files.append((f"smart_images_q{mid_q}", cm, q_rank + 20))
-                    break
+                    if rep <= 0:
+                        return -1
+                    return _optimize_and_save_doc(d_step, dst_p)
+
+            def _run_ladder(lad_src: str, base_size: int, pre: str) -> List[Tuple[Tuple[int, int, int, bool, bool, int], Path, int, int]]:
+                """Thang nén gốc (giữ nguyên logic dò dải + nội suy trung điểm); trả về [(params, path, size, ladder_idx)]."""
+                outs: List[Tuple[Tuple[int, int, int, bool, bool, int], Path, int, int]] = []
+                prev_under: Optional[Tuple[int, int, int, bool, bool, float]] = None
+                for idx, prm in enumerate(ladders[lvl]):
+                    m_px, jq, sub_s, gray_ok, sh_ok, q_rank = prm
+                    ci = tmp_dir / f"{pre}_{lvl}_{idx}.pdf"
+                    szi = _ladder_pass(lad_src, prm, ci)
+                    if szi < 0:
+                        if idx > 0 and prev_under is None:
+                            continue
+                        szi = base_size
+                    if szi < base_size and ci.exists():
+                        outs.append((prm, ci, szi, idx))
+                    redi = 1.0 - (szi / max(base_size, 1))
+                    if min_red <= redi <= max_red:
+                        break
+                    if redi < min_red:
+                        prev_under = (m_px, jq, sub_s, gray_ok, sh_ok, redi)
+                    elif redi > max_red and prev_under is not None:
+                        # Nội suy trung điểm chất lượng để đưa tỷ lệ giảm về đúng giữa dải mục tiêu!
+                        mid_prm = (int((prev_under[0] + m_px) // 2), int((prev_under[1] + jq) // 2), prev_under[2], gray_ok, sh_ok, q_rank + 20)
+                        cm = tmp_dir / f"{pre}_{lvl}_mid_{idx}.pdf"
+                        szm = _ladder_pass(lad_src, mid_prm, cm)
+                        if 0 < szm < base_size and cm.exists():
+                            outs.append((mid_prm, cm, szm, idx))
+                        break
+                return outs
+
+            def _pick_best(outs, base_size: int):
+                def _key(o):
+                    r = 1.0 - (o[2] / max(base_size, 1))
+                    if min_red <= r <= max_red:
+                        return (0, abs(r - ideal_red), -o[0][5])
+                    return (1, (min_red - r) * 1.15 if r < min_red else (r - max_red), -o[0][5])
+                return min(outs, key=_key) if outs else None
+
+            if total_pages <= COMPRESS_SAMPLE_PAGES * 2:
+                for prm, cp, _sz, _i in _run_ladder(src_path, orig_size, "c2"):
+                    cand_files.append((f"smart_images_q{prm[1]}", cp, prm[5]))
+            else:
+                # Tăng tốc ~2-3x cho tệp scan nhiều trang: dò bậc nén trên tệp mẫu rải đều rồi nén toàn bộ đúng 1 lần
+                sp = tmp_dir / "sample_src.pdf"
+                with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(src_path) as d_src, fitz.open() as d_smp:
+                    stride = total_pages / float(COMPRESS_SAMPLE_PAGES)
+                    for k in range(COMPRESS_SAMPLE_PAGES):
+                        pi = min(total_pages - 1, int(k * stride + stride / 2))
+                        d_smp.insert_pdf(d_src, from_page=pi, to_page=pi)
+                    d_smp.save(sp)
+                best = _pick_best(_run_ladder(str(sp), sp.stat().st_size, "s2"), sp.stat().st_size)
+                if best is not None:
+                    prm, _cp, _sz, b_idx = best
+                    cf = tmp_dir / f"c2_{lvl}_full.pdf"
+                    szf = _ladder_pass(src_path, prm, cf)
+                    if 0 < szf < orig_size and cf.exists():
+                        cand_files.append((f"smart_images_q{prm[1]}", cf, prm[5]))
+                    # 1 lượt hiệu chỉnh duy nhất nếu toàn tệp vẫn chưa chạm mức giảm tối thiểu
+                    if (szf < 0 or 1.0 - (szf / max(orig_size, 1)) < min_red) and b_idx + 1 < len(ladders[lvl]):
+                        prm2 = ladders[lvl][b_idx + 1]
+                        cf2 = tmp_dir / f"c2_{lvl}_full2.pdf"
+                        szf2 = _ladder_pass(src_path, prm2, cf2)
+                        if 0 < szf2 < orig_size and cf2.exists():
+                            cand_files.append((f"smart_images_q{prm2[1]}", cf2, prm2[5]))
 
         # Bước 3: Tối ưu trang Scan độ nét cao (140-175 DPI + tăng nét chữ) nếu ảnh đặc biệt chưa đạt mức giảm tối thiểu
         has_in_band = any(min_red <= (1.0 - p.stat().st_size / max(orig_size, 1)) <= max_red for _, p, _ in cand_files)
@@ -12593,11 +12714,17 @@ def api_doc_compress_doc(doc_id):
     info = OPEN_DOCS.get(doc_id)
     if not info or not os.path.exists(info["path"]):
         return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
-    level = (request.get_json(silent=True) or {}).get("level", "medium")
+    data = request.get_json(silent=True) or {}
+    level = data.get("level", "medium")
     base = os.path.splitext(info["filename"])[0]
-    out_path = unique_output_path(f"{base} compressed.pdf")
-    try:
-        orig_size, new_size, mode_used = _compress_pdf_smart(info["path"], out_path, level=level)
+
+    def _do_compress(src_path: str) -> Dict[str, Any]:
+        out_path = unique_output_path(f"{base} compressed.pdf")
+        try:
+            orig_size, new_size, mode_used = _compress_pdf_smart(src_path, out_path, level=level)
+        except Exception:
+            out_path.unlink(missing_ok=True)
+            raise
         pct = round(max(0.0, (1.0 - new_size / max(orig_size, 1)) * 100.0), 1)
         res = register_result(out_path)
         res["orig_kb"] = round(orig_size / 1024.0, 1)
@@ -12612,10 +12739,41 @@ def api_doc_compress_doc(doc_id):
             res["message"] = f"Tệp PDF đã ở mức nén tối ưu ({orig_disp} — giữ nguyên dung lượng gốc, không làm tăng dung lượng)."
         else:
             res["message"] = f"Nén hoàn tất: {orig_disp} → {new_disp} (Giảm {pct}%)"
-        return jsonify(res)
-    except Exception as e:
-        out_path.unlink(missing_ok=True)
-        return jsonify({"success": False, "error": str(e)}), 500
+        return res
+
+    if not data.get("async"):
+        try:
+            return jsonify(_do_compress(info["path"]))
+        except Exception as e:
+            return jsonify({"success": False, "error": str(e)}), 500
+
+    # Chế độ tác vụ nền: tệp scan lớn có thể nén lâu hơn 60 s — giao diện thăm dò /api/job/<id>/status thay vì chờ 1 request
+    job_id = uuid.uuid4().hex
+    snap_pdf = TEMP_WORK_DIR / f"cmpsnap_{job_id}.pdf"
+    try:
+        with _RWGuard(DOC_RW_LOCK, write=False):
+            shutil.copy2(info["path"], snap_pdf)
+    except Exception as exc:
+        snap_pdf.unlink(missing_ok=True)
+        return jsonify({"success": False, "error": f"Không thể tạo bản chụp an toàn để nén: {exc}"}), 500
+    now = time.time()
+    with EXPORT_JOBS_LOCK:
+        EXPORT_JOBS[job_id] = {
+            "job_id": job_id, "doc_id": doc_id, "format": "compress", "status": "running",
+            "percent": 5, "stage": "Đang nén PDF...", "result": None, "error": "",
+            "cancel_ev": None, "created_at": now, "updated_at": now,
+        }
+
+    def _job_runner():
+        try:
+            _export_job_update(job_id, status="done", percent=100, stage="Hoàn tất!", result=_do_compress(str(snap_pdf)))
+        except Exception as e:
+            _export_job_update(job_id, status="error", stage="Nén thất bại.", error=str(e))
+        finally:
+            snap_pdf.unlink(missing_ok=True)
+
+    threading.Thread(target=_job_runner, name=f"RinCompress_{job_id[:6]}", daemon=True).start()
+    return jsonify({"success": True, "job_id": job_id})
 
 
 def _export_job_update(job_id: Optional[str], **fields) -> None:
@@ -14756,8 +14914,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="RinPDF Pro v5.5.2 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
-<title>RinPDF Pro v5.5.2</title>
+<meta name="description" content="RinPDF Pro v5.5.3 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
+<title>RinPDF Pro v5.5.3</title>
 <script>/* v5.5.2: bật hiệu ứng mở app đàn hồi Liquid Glass ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
 <link rel="icon" type="image/png" href="/api/brand/logo.png">
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
@@ -16002,7 +16160,7 @@ body:not(.theme-dark) .rec-card.ruby-accent .rec-card-link { color: var(--accent
 .page-wrap img { display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; transition: filter 180ms var(--ease-2026); }
 body.paper-warm #editorPageImg, body.paper-warm .mv-page img, body.paper-warm #comparePageImg { filter: sepia(0.22) brightness(0.95) contrast(0.98); }
 body.paper-dark #editorPageImg, body.paper-dark .mv-page img, body.paper-dark #comparePageImg { filter: invert(0.89) hue-rotate(180deg) contrast(0.96); }
-#overlayCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#overlayCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; }
 
 /* Floating Glass PDF Viewer Control Bar */
 .floating-pdf-bar {
@@ -19222,7 +19380,7 @@ body.layout-side-ribbon .rb-tab.active {
             <div class="home-hero">
               <h1 aria-label="Chào mừng đến với RinPDF">Chào mừng đến với <span class="rin-w-cyan">Rin</span><span class="rin-w-ruby">PDF</span></h1>
               <p>Đọc đa tab siêu mượt 100x, hiển thị trọn trang A4, AI Vision OCR tự đồng bộ tiếng Việt (Unicode / TCVN3 / VNI), ký số USB Token/VGCA và nén PDF thông minh.</p>
-              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.2 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
+              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.3 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
             </div>
           </div>
           <div class="home-banner-actions">
@@ -20065,7 +20223,7 @@ function samplePaperColorAt(nx, ny, radiusPx) {
   try {
     const W = paperSampleCanvas.width, H = paperSampleCanvas.height;
     const cv = document.getElementById("overlayCanvas");
-    const scale = W / Math.max(1, cv.width);
+    const scale = W / Math.max(1, _ovCssW(cv));
     const cx = Math.round(nx * W), cy = Math.round(ny * H);
     const rIn = Math.max(8, Math.round((radiusPx || 16) * scale * 1.15));
     const rOut = Math.min(Math.max(rIn + 18, Math.round(rIn * 1.9)), 90);
@@ -22696,8 +22854,7 @@ function renderThumbnails() {
   _syncRightThumbsExpandTab();
   box.innerHTML = st.info.pages.map(p => {
     const url = `/api/doc/${st.info.doc_id}/page/${p.index}?dpi=52&r=${ver}`;
-    const nearCur = Math.abs(p.index - (st.currentPage || 0)) <= 8 || p.index < 10;
-    const imgAttr = nearCur ? `src="${url}"` : `src="${_LAZY_PLACEHOLDER_SVG}" data-lazy-src="${url}"`;
+    const imgAttr = `src="${_LAZY_PLACEHOLDER_SVG}" data-lazy-src="${url}"`;
     return `
     <div class="thumb-card ${p.index === st.currentPage ? 'active' : ''} ${st.deletedPages.has(p.index) ? 'deleted' : ''}"
          data-thumb-idx="${p.index}"
@@ -22721,7 +22878,21 @@ function renderThumbnails() {
       </div>
     </div>`;
   }).join("");
-  _attachLazyImgObserver(box);
+  // Ưu tiên trang chính: thumbnail chỉ bắt đầu tải sau khi trang đang xem đã hiện (tối đa chờ 700 ms) — mở tệp nhanh hơn
+  _afterMainPageReady(() => _attachLazyImgObserver(box));
+}
+
+function _afterMainPageReady(fn) {
+  let done = false;
+  const run = () => { if (!done) { done = true; fn(); } };
+  setTimeout(() => {
+    const img = [document.querySelector("#multiViewWrap .mv-page.active img"), document.querySelector("#multiViewWrap img"), document.getElementById("editorPageImg")]
+      .find(im => im && im.offsetParent && im.getAttribute("src") && !im.complete);
+    if (!img) { run(); return; }
+    img.addEventListener("load", run, { once: true });
+    img.addEventListener("error", run, { once: true });
+    setTimeout(run, 700);
+  }, 0);
 }
 
 function onThumbDragStart(e, idx) { dragThumbFrom = idx; e.dataTransfer.effectAllowed = "move"; e.currentTarget.classList.add("dragging"); }
@@ -23070,8 +23241,9 @@ function _computeViewerPageBox(st, pInfo, modeOverride) {
   const extraPadY = document.body.classList.contains("ribbon-is-pinned") ? 10 : 0;
   const sw = Math.max(240, (stage ? stage.clientWidth : 980) - 28);
   const sh = Math.max(240, (stage ? stage.clientHeight : 700) - 54 - extraPadY);
-  const pw = Math.max(120, Number((pInfo && pInfo.width_pt) || 595.28));
-  const ph = Math.max(120, Number((pInfo && pInfo.height_pt) || 841.89));
+  // Giữ đúng tỷ lệ thật của trang (kể cả trang đã cắt lề nhỏ < 120 pt) — trước đây ép sàn 120 pt làm méo trang sau khi cắt
+  const pw = Math.max(1, Number((pInfo && pInfo.width_pt) || 595.28));
+  const ph = Math.max(1, Number((pInfo && pInfo.height_pt) || 841.89));
 
   let colW = sw - 6;
   let availH = sh;
@@ -23118,8 +23290,8 @@ function _computeViewerPageBox(st, pInfo, modeOverride) {
 function _getCanvasPxPerPt(st, canvasW) {
   const docSt = st || getDoc();
   const p = (docSt && docSt.info && docSt.info.pages && docSt.info.pages[docSt.currentPage]) || { width_pt: 595.28 };
-  const cw = canvasW || ((document.getElementById("overlayCanvas") || {}).width) || ((document.getElementById("editorPageImg") || {}).clientWidth) || 520;
-  return cw / Math.max(120, Number(p.width_pt || 595.28));
+  const cw = canvasW || _ovCssW(document.getElementById("overlayCanvas")) || ((document.getElementById("editorPageImg") || {}).clientWidth) || 520;
+  return cw / Math.max(1, Number(p.width_pt || 595.28));
 }
 
 function _syncRightThumbRailCompact(mode) {
@@ -23365,10 +23537,14 @@ function renderMultiPageView(forceRebuild) {
     const dpi = _getAdaptiveBaseDpi(p, mode, mCnt);
     const url = `/api/doc/${st.info.doc_id}/page/${p.index}?dpi=${dpi}&r=${rev}`;
     const eager = (p.index < eagerLimit || Math.abs(p.index - (st.currentPage || 0)) <= eagerRadius);
-    const imgAttr = eager ? `src="${url}"` : `src="${_LAZY_PLACEHOLDER_SVG}" data-lazy-src="${url}"`;
+    // Chỉ trang đang xem tải ngay; các trang lân cận (data-eager) tải ngay sau khi trang này hiện — không tranh CPU khi mở tệp scan
+    const imgAttr = p.index === (st.currentPage || 0) ? `src="${url}"` : `src="${_LAZY_PLACEHOLDER_SVG}" data-lazy-src="${url}"${eager ? ' data-eager="1"' : ''}`;
     return `<div class="mv-page ${p.index===st.currentPage?'active':''}" id="mvPage_${p.index}" data-page-idx="${p.index}" onclick="selectPageInMultiView(${p.index})" ondblclick="openPageFromMultiView(${p.index})" oncontextmenu="openThumbContextMenu(event, ${p.index})"><img ${imgAttr} draggable="false" data-rendered-dpi="${dpi}" loading="lazy" decoding="async" style="width:${box.wPx}px;height:${box.hPx}px;object-fit:contain;background:#FAFBFD;" onerror="if(!this.dataset.rt){this.dataset.rt='1';this.src='${url}&retry='+Date.now();}"><div class="mv-lbl"><span>Tr.${p.index+1}/${st.info.page_count}<span class="mv-edit-hint"> · Nháy đúp để sửa</span></span><span class="mv-act-grp"><button class="mv-edit-btn" type="button" title="Chỉnh sửa trực tiếp trang ${p.index+1}" onclick="event.stopPropagation(); openPageFromMultiView(${p.index})">✏️ Sửa</button><button class="mv-del-btn" type="button" title="Xóa trang ${p.index+1}" onclick="event.stopPropagation(); deletePageImmediate(${p.index})">🗑</button></span></div></div>`;
   }).join("");
-  _attachLazyImgObserver(wrap);
+  _afterMainPageReady(() => {
+    wrap.querySelectorAll("img[data-eager][data-lazy-src]").forEach(im => { im.src = im.dataset.lazySrc; im.removeAttribute("data-lazy-src"); });
+    _attachLazyImgObserver(wrap);
+  });
 }
 
 function _syncActivePageIndicators(st, pageIdx, scrollThumb) {
@@ -23467,7 +23643,8 @@ function loadPage(pageIdx, keepSel) {
   const pInfo = st.info.pages[pageIdx] || st.info.pages[0];
 
   if (st.viewMode !== "single") {
-    _preloadHiddenEditorPageImg(st, pageIdx);
+    // Ảnh trình sửa ẩn (khác DPI) tải sau khi trang đang xem đã hiện — không tải trùng 2 bản cùng lúc khi mở tệp
+    _afterMainPageReady(() => { if (st.currentPage === pageIdx) _preloadHiddenEditorPageImg(st, pageIdx); });
     renderMultiPageView(false);
     _suppressScrollSyncUntil = Date.now() + 380;
     scrollToMultiViewPage(pageIdx, false);
@@ -24158,6 +24335,9 @@ stageWrap.addEventListener("wheel", e => {
 
 function stepPage(d) { const st = getDoc(); if (st) loadPage(st.currentPage + d); }
 function jumpPage(v) { const n = parseInt(v); if (!isNaN(n)) loadPage(n - 1); }
+const OVERLAY_MAX_PX = 16e6;
+function _ovCssW(cv) { return (cv && (cv._cssW || cv.width)) || 0; }
+function _ovCssH(cv) { return (cv && (cv._cssH || cv.height)) || 0; }
 function syncOverlaySize() {
   const img = document.getElementById("editorPageImg"), cv = document.getElementById("overlayCanvas");
   if (!img || !cv) return;
@@ -24165,8 +24345,12 @@ function syncOverlaySize() {
   const w = Math.round(img.clientWidth || r.width || parseInt(img.dataset.expectW || "0", 10) || 0);
   const h = Math.round(img.clientHeight || r.height || parseInt(img.dataset.expectH || "0", 10) || 0);
   if (w > 4 && h > 4) {
-    if (cv.width !== w) cv.width = w;
-    if (cv.height !== h) cv.height = h;
+    // Trần bộ đệm canvas phủ ~16 Mpx: zoom 1000–2000% không còn cấp phát 44–176 Mpx (giật/trắng canvas khi rê cục tẩy)
+    const k = Math.min(1, Math.sqrt(OVERLAY_MAX_PX / (w * h)));
+    const bw = Math.max(1, Math.round(w * k)), bh = Math.max(1, Math.round(h * k));
+    cv._cssW = w; cv._cssH = h;
+    if (cv.width !== bw) cv.width = bw;
+    if (cv.height !== bh) cv.height = bh;
   }
 }
 
@@ -24378,8 +24562,8 @@ function openInlineTextEditor(nx, ny, editIdx) {
   ta.value = init.text;
 
   // Định vị gọn gàng không tràn ra khỏi mép phải/trên của trang
-  const leftPx = Math.min(Math.max(6, Math.round(nx * cv.width)), Math.max(6, cv.width - 300));
-  const topPx = Math.max(4, Math.round(ny * cv.height) - 42);
+  const leftPx = Math.min(Math.max(6, Math.round(nx * _ovCssW(cv))), Math.max(6, _ovCssW(cv) - 300));
+  const topPx = Math.max(4, Math.round(ny * _ovCssH(cv)) - 42);
   box.style.left = leftPx + "px";
   box.style.top = topPx + "px";
   box.classList.add("open");
@@ -24410,8 +24594,8 @@ function syncInlineTextStyle() {
   const cv = document.getElementById("overlayCanvas");
   const box = document.getElementById("inlineTextBox");
   if (cv && box && cv.width > 4 && cv.height > 4) {
-    const leftPx = Math.min(Math.max(6, Math.round(inlineTextState.nx * cv.width)), Math.max(6, cv.width - 300));
-    const topPx = Math.max(4, Math.round(inlineTextState.ny * cv.height) - 42);
+    const leftPx = Math.min(Math.max(6, Math.round(inlineTextState.nx * _ovCssW(cv))), Math.max(6, _ovCssW(cv) - 300));
+    const topPx = Math.max(4, Math.round(inlineTextState.ny * _ovCssH(cv)) - 42);
     box.style.left = leftPx + "px";
     box.style.top = topPx + "px";
   }
@@ -24740,9 +24924,10 @@ function redrawOverlay() {
   const cv = document.getElementById("overlayCanvas");
   if (!cv) return;
   if (cv.width < 4 || cv.height < 4) syncOverlaySize();
-  const W = cv.width, H = cv.height;
+  const W = _ovCssW(cv), H = _ovCssH(cv);
   if (W < 4 || H < 4) return;
   const ctx = cv.getContext("2d");
+  ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
   const shRects = st.searchHighlights[st.currentPage] || [];
@@ -25165,7 +25350,7 @@ ovCanvas.addEventListener("mousedown", e => {
   } else if (activeTool === "eraser") {
     const erRadPx = parseFloat(document.getElementById("propEraserSize").value || 16);
     const paperCol = samplePaperColorAt(nx, ny, erRadPx);
-    const radNorm = erRadPx / Math.max(1, ovCanvas.width);
+    const radNorm = erRadPx / Math.max(1, _ovCssW(ovCanvas));
     anns.push({ type: "eraser", points: [[nx, ny]], radiusNorm: radNorm, paperColor: paperCol });
     getPageRedo().length = 0;
     dragState = { mode: "draw", idx: anns.length - 1 };
@@ -26028,15 +26213,30 @@ function openExtractPagesModal() {
   document.getElementById("modalBody").innerHTML = `
     <div class="form-group"><label class="form-label">Nhập các trang cần trích xuất (tổng ${st.info.page_count} trang):</label>
       <input id="extRange" class="form-control" value="${st.currentPage + 1}" placeholder="VD: 1-3, 5, 8"></div>
+    <div class="form-group">
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer;"><input type="radio" name="extMode" value="one" checked><span>Gộp các trang đã chọn thành 1 tệp</span></label>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer;"><input type="radio" name="extMode" value="split"><span>Tách mỗi</span><input id="extEvery" type="number" min="1" value="1" class="form-control" style="width:72px;" onfocus="document.querySelector('input[name=extMode][value=split]').checked=true"><span>trang thành 1 tệp</span></label>
+    </div>
     <div id="extRes"></div>`;
   document.getElementById("modalFooter").innerHTML = `<button class="btn btn-secondary" onclick="closeModal()">Đóng</button><button class="btn btn-primary" onclick="runExtractPages()">📤 Trích xuất ngay</button>`;
   document.getElementById("appModal").classList.add("open");
 }
 async function runExtractPages() {
   const st = getDoc(); if (!st) return;
-  const r = await fetch(`/api/doc/${st.info.doc_id}/extract_pages`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ range: document.getElementById("extRange").value }) });
+  const modeEl = document.querySelector('input[name="extMode"]:checked');
+  const split = !!modeEl && modeEl.value === "split";
+  const url = `/api/doc/${st.info.doc_id}/${split ? "split_pages" : "extract_pages"}`;
+  const body = { range: document.getElementById("extRange").value };
+  if (split) body.every = parseInt(document.getElementById("extEvery").value, 10) || 0;
+  const r = await fetch(url, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
   const d = await r.json();
   if (!d.success) { showToast("❌ " + d.error); return; }
+  if (split) {
+    document.getElementById("extRes").innerHTML = `<div style="background:rgba(16,185,129,0.14);border:1.5px solid #10B981;border-radius:10px;padding:11px;">
+      <div style="color:#10B981;font-weight:700;margin-bottom:8px;">✅ ${_escapeHtmlSafe(d.message)}</div>
+      <button class="btn btn-secondary" type="button" onclick="openFolderEncoded('${encodePathArg(d.saved_path)}')">📁 Mở thư mục</button></div>`;
+    return;
+  }
   document.getElementById("extRes").innerHTML = `<div style="background:rgba(16,185,129,0.14);border:1.5px solid #10B981;border-radius:10px;padding:11px;">
     <div style="color:#10B981;font-weight:700;margin-bottom:8px;">✅ ${_escapeHtmlSafe(d.message)}</div>
     <button class="btn btn-success" type="button" onclick="saveResultFileAs('${_escapeHtmlSafe(d.file_id)}', '${encodePathArg(d.filename)}')">💾 Lưu nơi khác...</button>
@@ -26390,20 +26590,31 @@ async function runCompressDoc() {
   const box = document.getElementById("cmpRes");
   if (box) box.innerHTML = `<div style="font-size:12.2px;color:#3B82F6;font-weight:600;padding:8px 0;">⏳ Đang tối ưu cấu trúc &amp; nén thông minh theo dải dung lượng mục tiêu (giữ chữ sắc nét)...</div>`;
   try {
-    const r = await fetchWithTimeout(`/api/doc/${st.info.doc_id}/compress_doc`, {
+    const r0 = await fetchWithTimeout(`/api/doc/${st.info.doc_id}/compress_doc`, {
       method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ level: document.getElementById("cmpLvl").value })
-    }, 60000);
-    const d = await r.json();
-    if (!d.success) {
-      if (box) box.innerHTML = `<div style="color:#EF4444;font-weight:700;font-size:12px;">❌ ${_escapeHtmlSafe(d.error)}</div>`;
-      showToast("❌ " + d.error);
-      return;
+      body: JSON.stringify({ level: document.getElementById("cmpLvl").value, async: true })
+    }, 30000);
+    const j = await r0.json();
+    if (!j.success) throw new Error(j.error || "Không khởi động được tác vụ nén.");
+    const t0 = Date.now();
+    let d = null;
+    while (true) {
+      await new Promise(res => setTimeout(res, 800));
+      const rs = await fetchWithTimeout(`/api/job/${j.job_id}/status`, {}, 15000);
+      const js = await rs.json();
+      if (!js.success) throw new Error(js.error || "Mất kết nối tác vụ nén.");
+      if (js.status === "done") { d = js.result; break; }
+      if (js.status === "error") throw new Error(js.error || "Nén thất bại.");
+      const b2 = document.getElementById("cmpRes");
+      if (b2) b2.innerHTML = `<div style="font-size:12.2px;color:#3B82F6;font-weight:600;padding:8px 0;">⏳ Đang nén thông minh theo dải dung lượng mục tiêu (giữ chữ sắc nét)... ${Math.round((Date.now() - t0) / 1000)} s</div>`;
     }
-    if (box) box.innerHTML = buildResultBanner(d);
+    const box2 = document.getElementById("cmpRes");
+    if (box2) box2.innerHTML = buildResultBanner(d);
     showToast("✅ " + d.message);
   } catch (err) {
-    if (box) box.innerHTML = `<div style="color:#EF4444;font-weight:700;font-size:12px;">❌ Lỗi nén PDF: ${_escapeHtmlSafe(err.message)}</div>`;
+    const box2 = document.getElementById("cmpRes");
+    if (box2) box2.innerHTML = `<div style="color:#EF4444;font-weight:700;font-size:12px;">❌ Lỗi nén PDF: ${_escapeHtmlSafe(err.message)}</div>`;
+    showToast("❌ Lỗi nén PDF: " + err.message);
   }
 }
 
@@ -28622,7 +28833,7 @@ function _renderChangelogCardHtml(l, isLatest) {
 
 function openAboutModal() {
   const dn = sysStatus.donate || { bank: "MB Bank (Ngân hàng TMCP Quân Đội)", bank_code: "MB", account_no: "6696669669", account_name: "Tiến Phạm", note: "Ung ho cafe RinPDF" };
-  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.2 Pro").replace(/^[vV]\s*/, ""));
+  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.3 Pro").replace(/^[vV]\s*/, ""));
   const qrUrl = `https://img.vietqr.io/image/${dn.bank_code}-${dn.account_no}-compact2.png?addInfo=${encodeURIComponent(dn.note)}&accountName=${encodeURIComponent(dn.account_name)}`;
   document.getElementById("modalTitle").innerHTML = `<span>📜</span><span>Bản quyền &amp; Donate Cafe</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -28721,7 +28932,7 @@ async function checkAppUpdateSilently() {
 
 async function openUpdateModal(forceCheck) {
   stopUpdateProgressPoll();
-  const curV = (sysStatus.version || "5.5.2 Pro");
+  const curV = (sysStatus.version || "5.5.3 Pro");
   const repoUrl = (sysStatus.github_url || "https://github.com/RinPT95/RinPDF-Pro");
   document.getElementById("modalTitle").innerHTML = `<span>🔄</span><span>Cập nhật phần mềm · RinPDF Pro</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -28758,7 +28969,7 @@ async function openUpdateModal(forceCheck) {
 function renderUpdateModalContent(d, fallbackRepo) {
   const repoUrl = (d && d.repo_url) || fallbackRepo || "https://github.com/RinPT95/RinPDF-Pro";
   const relUrl = (d && d.release_url) || (repoUrl + "/releases");
-  const curV = (d && d.current_version) || (sysStatus.version || "5.5.2");
+  const curV = (d && d.current_version) || (sysStatus.version || "5.5.3");
 
   if (!d || !d.success) {
     document.getElementById("modalBody").innerHTML = `
@@ -28928,7 +29139,7 @@ async function triggerInstallDownloadedUpdate() {
 
 function openShortcutsModal() {
   const hk = Object.assign({}, DEFAULT_TOOL_SHORTCUTS, sysStatus.tool_shortcuts || {});
-  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.2</span>`;
+  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.3</span>`;
   document.getElementById("modalBody").innerHTML = `
     <div class="sub-card">
       <div class="sub-title">🛠️ Phím tắt nhanh các Công cụ Biên tập (tùy chỉnh được trong Ctrl+,)</div>
@@ -29267,8 +29478,8 @@ function renderCommandPaletteList() {
     { id: "cad_zoom", label: "Chế độ Bản vẽ CAD (Lăn chuột Zoom & Kéo chuột giữa)", sub: "CAD Blueprint Pan & Zoom", run: () => toggleCadWheelZoomMode() },
     { id: "deskew", label: "Tự cân bằng / nắn thẳng trang nghiêng", sub: "Auto Deskew", run: () => openAutoDeskewModal() },
     { id: "lang", label: "Đổi ngôn ngữ giao diện Tiếng Việt / English", sub: "VI · EN", run: () => toggleUiLanguage() },
-    { id: "about", label: "Bản quyền & Donate Cafe", sub: "RinPDF Pro v5.5.2", run: () => openAboutModal() },
-    { id: "changelog", label: "Lịch sử cập nhật", sub: "RinPDF Pro v5.5.2", run: () => openChangelogModal() }
+    { id: "about", label: "Bản quyền & Donate Cafe", sub: "RinPDF Pro v5.5.3", run: () => openAboutModal() },
+    { id: "changelog", label: "Lịch sử cập nhật", sub: "RinPDF Pro v5.5.3", run: () => openChangelogModal() }
   ];
   const all = extraCmds.concat(ALL_PINNABLE_TOOLS);
   cmdFilteredItems = q ? all.filter(it => (it.label + " " + it.sub).toLowerCase().includes(q)) : all;
@@ -29889,6 +30100,7 @@ function openThumbContextMenu(ev, pageIdx) {
       { label: `Dán trang sau Trang ${idx + 1}`, icon: "ri-paste", run: () => pasteThumbPages(idx) },
       { label: `Nhân bản Trang ${idx + 1}`, icon: "ri-copy", run: () => { copyThumbPages(idx); pasteThumbPages(idx); } },
       { label: `Trích xuất riêng Trang ${idx + 1}`, icon: "ri-extract", run: () => { orgSelectedSet.clear(); orgSelectedSet.add(idx); orgExtractSelected(); } },
+      { label: "Tách trang thành tệp mới...", icon: "ri-extract", run: () => openExtractPagesModal() },
       { sep: true },
       { label: `Xóa Trang ${idx + 1}`, icon: "ri-trash", danger: true, run: () => deletePageImmediate(idx) }
     ]
@@ -30789,7 +31001,7 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--selftest" in sys.argv:
         _SUPPRESS_RECENT_FILES = True
-        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.2 Pro", f"Version mismatch: {APP_VERSION}"
+        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.3 Pro", f"Version mismatch: {APP_VERSION}"
         assert len(APP_CHANGELOG) >= 18, f"Expected full historical changelog (>=18 versions), got {len(APP_CHANGELOG)}"
         assert GITHUB_OWNER == "RinPT95" and GITHUB_REPO == "RinPDF-Pro", "GitHub repo mismatch"
         assert "--lg-blur-primary:" in HTML_TEMPLATE and "--lg-blur-elevated:" in HTML_TEMPLATE and "--lg-refract-inset:" in HTML_TEMPLATE
@@ -30826,10 +31038,10 @@ if __name__ == "__main__":
         assert _rank_discovered_models(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"], prefer_fast=True)[0] == "gemini-3.5-flash-lite"
         assert _is_paid_only_model_id("gemini-4-carbon") is True and _is_paid_only_model_id("gemini-4-hydrogen") is False
         _a_nm, _a_url, _, _ = _pick_best_release_asset([
-            {"name": "RinPDF_Pro_v5.5.2_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.2/RinPDF_Pro_v5.5.2_SetupPackage_Win64.zip", "size": 50000000},
-            {"name": "Setup_RinPDF_Pro_v5.5.2.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.2/Setup_RinPDF_Pro_v5.5.2.exe", "size": 45000000},
+            {"name": "RinPDF_Pro_v5.5.3_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.3/RinPDF_Pro_v5.5.3_SetupPackage_Win64.zip", "size": 50000000},
+            {"name": "Setup_RinPDF_Pro_v5.5.3.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.3/Setup_RinPDF_Pro_v5.5.3.exe", "size": 45000000},
         ])
-        assert _a_nm == "Setup_RinPDF_Pro_v5.5.2.exe" and _is_allowed_github_download_url(_a_url)
+        assert _a_nm == "Setup_RinPDF_Pro_v5.5.3.exe" and _is_allowed_github_download_url(_a_url)
         assert not _is_allowed_github_download_url("https://github.com/RinPT95/RinPDF-Pro/releases/download/../../other/evil.exe")
         assert "openUpdateModal" in HTML_TEMPLATE and "checkAppUpdateSilently" in HTML_TEMPLATE
         assert "runExclusiveAction" in HTML_TEMPLATE and "renameDocTab" in HTML_TEMPLATE
@@ -30868,10 +31080,10 @@ if __name__ == "__main__":
             q_j = tc.get("/api/queue/status").get_json()
             assert q_j and q_j.get("success") is True
             st_j = tc.get("/api/status").get_json()
-            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.2 Pro", f"API status version mismatch: {st_j}"
+            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.3 Pro", f"API status version mismatch: {st_j}"
             assert "is_native_webview" in st_j and "native_fullscreen" in st_j
             assert len(st_j.get("engines") or {}) >= 39, f"Expected >= 39 silent background engines, got {len(st_j.get('engines') or {})}"
-            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.2.exe\n", "Setup_RinPDF_Pro_v5.5.2.exe") == "a"*64
+            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.3.exe\n", "Setup_RinPDF_Pro_v5.5.3.exe") == "a"*64
             assert _map_pdf_font_name_to_ui("ABCDEE+TimesNewRomanPS-BoldItalicMT") == ("Times New Roman", True, True)
             assert _resolve_safe_output_dir("").exists()
             assert st_j.get("aistudio_keys_url") == "https://aistudio.google.com/app/api-keys"
@@ -30979,7 +31191,7 @@ if __name__ == "__main__":
             assert _oj_ok, f"Realtime OCR job did not finish: {_oj_last}"
             for _cid in (b1["doc_id"], b2["doc_id"], b3["doc_id"]):
                 tc.post(f"/api/doc/{_cid}/close")
-        _safe_print("RINPDF v5.5.2 SELFTEST PASSED (100% OK)!")
+        _safe_print("RINPDF v5.5.3 SELFTEST PASSED (100% OK)!")
         sys.exit(0)
 
     STARTUP_PDF_PATH = _resolve_cli_pdf_arg(sys.argv[1:])

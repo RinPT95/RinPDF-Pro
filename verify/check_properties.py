@@ -346,6 +346,7 @@ def prop_b3_inline_text_cancel_stays_clean(mark_dirty_on_open: bool = False) -> 
     _, _, html_part = _load_source_index()
     open_fn = _extract_js_symbol_source(html_part, "openInlineTextEditor")
     cancel_fn = _extract_js_symbol_source(html_part, "cancelInlineText")
+    ov_fns = _extract_js_symbol_source(html_part, "_ovCssW") + "\n" + _extract_js_symbol_source(html_part, "_ovCssH")
     if mark_dirty_on_open:
         open_fn = open_fn.replace("const st = getDoc();", "docs[activeDocId].isDirty = true; const st = getDoc();", 1)
     node_probe = f"""
@@ -364,6 +365,7 @@ def prop_b3_inline_text_cancel_stays_clean(mark_dirty_on_open: bool = False) -> 
         }},
         createElement() {{ return mkEl(); }}
       }};
+      {ov_fns}
       {open_fn}
       {cancel_fn}
       openInlineTextEditor(0.2, 0.3, -1);

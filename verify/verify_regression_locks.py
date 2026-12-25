@@ -174,7 +174,7 @@ def lock_02_brand_author_no_pure_black_no_secrets() -> str:
 
 def lock_03_full_16_version_changelog_unclipped() -> str:
     expected_versions = [
-        "v5.5.2 Pro", "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
+        "v5.5.3 Pro", "v5.5.2 Pro", "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
         "v5.3.0 Pro", "v5.2.3 Pro", "v5.2.2 Pro", "v5.2.1 Pro",
         "v5.2.0 Pro", "v5.1.0 Pro", "v5.0.0 Pro", "v4.0.0 Pro",
         "v3.9.0 Pro", "v3.0.0 Pro", "v2.0.0 Pro", "v1.0.0 Pro",
@@ -457,13 +457,13 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         must_translate.extend(entry["items"])
     must_translate.extend([
         "4 trang", "6 trang", "8 trang", "10 trang", "12 trang",
-        "19 phiên bản",
-        "Các phiên bản cập nhật trước đó (18)",
+        "20 phiên bản",
+        "Các phiên bản cập nhật trước đó (19)",
         "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!",
         "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo",
         "Giao diện: Dark 2026 (Đổi)",
         "Xóa sạch toàn bộ siêu dữ liệu ẩn khỏi tệp PDF này?",
-        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.2",
+        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.3",
         "Bo góc mượt Squircle",
         "Bản vẽ",
         "Thu ẩn thanh Trang thu nhỏ sang mép phải",
