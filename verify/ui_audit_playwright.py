@@ -251,6 +251,15 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmpd:
         sample_pdf = pathlib.Path(tmpd) / "Quyet_Dinh_100_UBND_Dong_Nai.pdf"
         _build_realistic_vn_pdf(sample_pdf)
+        signed_pdf = pathlib.Path(tmpd) / "Quyet_Dinh_100_KySo_DocMDP.pdf"
+        with fitz.open(sample_pdf) as sdoc:
+            sw = fitz.Widget()
+            sw.field_name = "VGCA_Sig_UBND_1"
+            sw.field_type = fitz.PDF_WIDGET_TYPE_SIGNATURE
+            sw.rect = fitz.Rect(350, 700, 535, 785)
+            sdoc[0].add_widget(sw)
+            sdoc.xref_set_key(sdoc.pdf_catalog(), "Perms", "<</DocMDP <</Type /Sig>>>>")
+            sdoc.save(signed_pdf)
 
         try:
             with sync_playwright() as p:
@@ -1048,6 +1057,76 @@ def main() -> None:
                 page.evaluate("setZoomValue(1.0); document.getElementById('stageWrap').scrollLeft = 0; document.getElementById('stageWrap').scrollTop = 0;")
                 page.wait_for_timeout(120)
 
+                # 5f. v5.6.0 Compact Top-Left Digital Signature Pill (#signedBanner): tucked into top-left corner, 0px vertical push-down!
+                main_doc_id_before_sig = page.evaluate("activeDocId")
+                page.locator("#openPdfInput").set_input_files(str(signed_pdf))
+                page.wait_for_function(
+                    """(prevId) => typeof activeDocId !== 'undefined' && !!activeDocId && activeDocId !== prevId
+                        && document.getElementById('signedBanner')?.classList.contains('open')
+                        && document.querySelectorAll('#multiViewWrap .mv-page img').length >= 1
+                        && document.querySelector('#multiViewWrap .mv-page img').complete""",
+                    arg=main_doc_id_before_sig,
+                    timeout=12000,
+                )
+                page.wait_for_timeout(280)
+                sig_pill_proof = page.evaluate(
+                    """() => {
+                      const bn = document.getElementById('signedBanner');
+                      const stg = document.getElementById('stageWrap');
+                      const pg0 = document.querySelector('#multiViewWrap .mv-page');
+                      const br = bn.getBoundingClientRect();
+                      const sr = stg.getBoundingClientRect();
+                      const pgTopOpen = pg0 ? pg0.getBoundingClientRect().top : 0;
+                      return {
+                        signedDocId: activeDocId,
+                        pillOpen: bn.classList.contains('open') && getComputedStyle(bn).display !== 'none',
+                        pillW: Math.round(br.width),
+                        pillH: Math.round(br.height),
+                        offsetLeft: Math.round(br.left - sr.left),
+                        offsetTop: Math.round(br.top - sr.top),
+                        pillText: document.getElementById('signedBannerTxt')?.textContent.trim() || '',
+                        pgTopOpen: Math.round(pgTopOpen),
+                      };
+                    }"""
+                )
+                assert (
+                    sig_pill_proof["pillOpen"]
+                    and 24 <= sig_pill_proof["pillH"] <= 36
+                    and 130 <= sig_pill_proof["pillW"] <= 390
+                    and 0 <= sig_pill_proof["offsetLeft"] <= 26
+                    and 0 <= sig_pill_proof["offsetTop"] <= 26
+                    and "Chữ ký số" in sig_pill_proof["pillText"]
+                ), f"v5.6.0 compact top-left signature pill geometry check failed: {sig_pill_proof}"
+                s3h = SCREENSHOT_DIR / "03h_v560_compact_topleft_signature_pill_1440x900.png"
+                page.screenshot(path=str(s3h))
+                screenshots_taken.append(s3h.name)
+                step_metrics.append(_check_dom_health(page, s3h.stem))
+
+                sig_dismiss_proof = page.evaluate(
+                    """() => {
+                      const pg0 = document.querySelector('#multiViewWrap .mv-page');
+                      const topBefore = pg0 ? pg0.getBoundingClientRect().top : 0;
+                      dismissSignedBanner();
+                      const bn = document.getElementById('signedBanner');
+                      const topAfter = pg0 ? pg0.getBoundingClientRect().top : 0;
+                      return {
+                        dismissed: !bn.classList.contains('open') && getComputedStyle(bn).display === 'none',
+                        zeroVerticalShift: Math.abs(topAfter - topBefore) <= 1.5,
+                      };
+                    }"""
+                )
+                assert sig_dismiss_proof["dismissed"] and sig_dismiss_proof["zeroVerticalShift"], (
+                    f"Dismissing compact signature pill caused vertical shift or failed: {sig_dismiss_proof}"
+                )
+                page.evaluate(
+                    """async (ids) => {
+                      await closeDocTab(ids.sigId);
+                      if (activeDocId !== ids.mainId) await switchDocTab(ids.mainId);
+                    }""",
+                    {"sigId": sig_pill_proof["signedDocId"], "mainId": main_doc_id_before_sig},
+                )
+                page.wait_for_timeout(200)
+
                 # 6. Eye-Comfort Warm Paper Mode + Comments Panel
                 page.evaluate("setPaperMode('warm'); openNavTab('comments');")
                 page.wait_for_timeout(300)
@@ -1057,7 +1136,7 @@ def main() -> None:
                 step_metrics.append(_check_dom_health(page, s4.stem))
                 page.evaluate("setPaperMode('orig'); toggleCommentsPanel();")
 
-                # 7. About & Update History Modal (`RinPDF V5.5.1 Pro` brand title visible + full 18-version unclipped history + Liquid Glass optics)
+                # 7. About & Update History Modal (`RinPDF V5.6.0 Pro` brand title visible + full 21-version concise history + Prismatic Liquid Glass optics)
                 page.evaluate("openAboutModal()")
                 page.wait_for_selector("#appModal.open", timeout=5000)
                 page.wait_for_timeout(250)
@@ -1071,6 +1150,7 @@ def main() -> None:
                       openChangelogModal();
                       const det = document.querySelector('#appModal details');
                       const cards = document.querySelectorAll('#appModal .cl-entry');
+                      const bullets = Array.from(document.querySelectorAll('#appModal .cl-entry li'));
                       const bodyTxt = document.getElementById('modalBody')?.innerText || '';
                       const histHasDonate = !!document.querySelector('#appModal .donate-card');
                       const modalBox = document.querySelector('#appModal .modal-box');
@@ -1086,10 +1166,11 @@ def main() -> None:
                         brandVisible: !!brand && getComputedStyle(brand).display !== 'none' && brRect.width > 120 && brRect.height >= 18,
                         brandText: txt,
                         startsWithRinPDF: txt.startsWith('RinPDF'),
-                        hasV553: txt.includes('V5.5.3 Pro'),
+                        hasV560: txt.includes('V5.6.0 Pro'),
                         aboutOnlyCopyrightDonate: aboutHasDonate && !aboutHasChangelog && !histHasDonate,
                         detailsOpen: !!det && det.open === true,
                         changelogCardCount: cards.length,
+                        conciseBulletsOk: bullets.length >= 21 && bullets.every(li => li.innerText.trim().length <= 95),
                         hasV390: bodyTxt.includes('v3.9.0 Pro'),
                         hasV100: bodyTxt.includes('v1.0.0 Pro'),
                         modalHasOpticalBlur: modalBf.includes('blur') && modalBf.includes('saturate'),
@@ -1101,16 +1182,17 @@ def main() -> None:
                 assert (
                     about_proof["brandVisible"]
                     and about_proof["startsWithRinPDF"]
-                    and about_proof["hasV553"]
+                    and about_proof["hasV560"]
                     and about_proof["aboutOnlyCopyrightDonate"]
                     and about_proof["detailsOpen"]
-                    and about_proof["changelogCardCount"] == 20
+                    and about_proof["changelogCardCount"] == 21
+                    and about_proof["conciseBulletsOk"]
                     and about_proof["hasV390"]
                     and about_proof["hasV100"]
                     and about_proof["modalHasOpticalBlur"]
                     and about_proof["floatBarHasOpticalBlur"]
                     and about_proof["concentricMenuGeometry"]
-                ), f"About modal brand title, 18-version changelog, or Liquid Glass optical check failed: {about_proof}"
+                ), f"About modal brand title, 21-version concise changelog, or Liquid Glass optical check failed: {about_proof}"
                 s7 = SCREENSHOT_DIR / "07_about_concise_changelog_1440x900.png"
                 page.screenshot(path=str(s7))
                 screenshots_taken.append(s7.name)

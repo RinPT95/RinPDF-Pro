@@ -2264,7 +2264,56 @@ EN_UI = {
  "Sửa cục tẩy khi phóng to và hiển thị trang sau khi cắt lề": "Fixed the eraser when zoomed in and page display after cropping",
  "Thêm tách mỗi N trang thành tệp PDF mới": "Added splitting every N pages into new PDF files",
  "Nén PDF chạy nền, nhanh hơn 2–3 lần, hết lỗi lúc được lúc không": "PDF compression runs in the background, 2–3x faster, no more intermittent failures",
- "Mở tệp và rê cục tẩy mượt hơn": "Smoother file opening and eraser dragging"
+ "Mở tệp và rê cục tẩy mượt hơn": "Smoother file opening and eraser dragging",
+ "Bản 5.5.3": "v5.5.3 Build",
+ "Bản 5.6.0": "v5.6.0 Build",
+ "Phím tắt công cụ & điều hướng RinPDF Pro v5.6.0": "RinPDF Pro v5.6.0 Tool & Navigation Shortcuts",
+ "RinPDF Pro v5.6.0 — Giao diện Prismatic 3D Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt": "RinPDF Pro v5.6.0 — Prismatic 3D Liquid Glass UI, 2000% 120fps CAD Blueprint Viewer, Editing, USB Token/VGCA Digital Signing & Vietnamese AI Vision PDF Conversion",
+ "Gỡ CKS": "Strip Sig",
+ "Gỡ / Sửa CKS": "Unlock / Strip Sig",
+ "Gỡ khóa & Xóa CKS": "Unlock & Strip Digital Signatures",
+ "Có chữ ký số": "Digital Signature",
+ "Ẩn thông báo": "Dismiss notice",
+ "Tài liệu có chữ ký số — Nhấp tên để xem chứng thư, hoặc bấm Gỡ / Sửa CKS": "Signed PDF — Click label to view certificate, or click Unlock / Strip Sig",
+ "Mở khóa & Chỉnh sửa hoặc Xóa chữ ký số mà giữ nguyên 100% nội dung trang": "Unlock & Edit or Strip digital signatures while preserving 100% of page content",
+ "Chế độ chạy nền: Gỡ khóa & Xóa CKS · Thả nhiều tệp PDF có chữ ký số để mở khóa chỉnh sửa hàng loạt": "Background mode: Unlock & Strip Signatures · Drop multiple signed PDFs to unlock in batch",
+ "Thả nhiều tệp PDF có chữ ký số để mở khóa chỉnh sửa hàng loạt": "Drop multiple signed PDFs to unlock in batch",
+ "Đang gỡ khóa & xóa chữ ký số (giữ 100% nội dung)": "Unlocking & stripping digital signatures (keeping 100% content)",
+ "Đã xuất bản sạch không khóa CKS": "Exported clean unlocked PDF",
+ "Động cơ sẵn sàng": "Engines Ready",
+ "Hoàn tất hàng đợi": "Queue Completed",
+ "Hàng đợi kết thúc": "Queue Finished",
+ "Đã tạm dừng hàng đợi": "Queue Paused",
+ "Chưa có tiến trình nền. Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR / gỡ CKS song song": "No background tasks yet. Select a target on Smart Dropzone and drop multiple PDFs to convert / compress / OCR / strip signatures in parallel",
+ "Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR / gỡ CKS song song": "Select a target on Smart Dropzone and drop multiple PDFs to convert / compress / OCR / strip signatures in parallel",
+ "Giao diện Liquid Glass 3D pha lê & logo RP mới đồng bộ": "Prismatic 3D Crystal Liquid Glass UI & synchronized new RP logo",
+ "Thu gọn báo chữ ký số về góc trên bên trái; thêm Gỡ CKS hàng loạt": "Compact top-left digital signature pill; added batch Strip Signatures",
+ "Tăng tốc mở tệp 2×, giảm RAM, chống treo & rút gọn lịch sử cập nhật": "2× faster file open, lower RAM, anti-hang guards & concise changelog",
+ "Tách mỗi N trang; nén PDF chạy nền nhanh gấp 2–3 lần": "Split every N pages; background PDF compression 2–3× faster",
+ "Sửa cục tẩy khi phóng to và hiển thị sau cắt lề": "Fixed eraser at high zoom and display after cropping",
+ "Sửa chữ giữ đúng font gốc; sao chép, dán, trích xuất & cắt lề chuẩn": "Font-faithful direct text edit; reliable copy, paste, extract & crop",
+ "In tự xoay trang scan; bộ cài tự bổ sung WebView2": "Auto-rotate scanned pages on print; installer auto-provisions WebView2",
+ "Đồng bộ màu thanh tiêu đề Windows, F11 & phóng to vector 2000%": "Windows DWM titlebar sync, F11 fullscreen & 2000% vector zoom",
+ "Hoàn thiện Trình chiếu PDF, Nắn thẳng & Làm phẳng": "Polished PDF Presentation, Auto-Deskew & Page Flatten",
+ "Nền tảng giao diện Liquid Glass & bộ icon SVG quang học": "Liquid Glass UI foundation & unified optical SVG iconography",
+ "Tách nền chữ ký, con dấu không viền trắng": "Halo-free signature and stamp background removal",
+ "Hiển thị 4K sắc nét ở Đa trang & So sánh; song ngữ Việt – Anh": "Crisp 4K rendering in Multi-Page & Compare; full VI–EN bilingual UI",
+ "Tăng cường bảo mật Localhost & khóa chống hồi quy": "Hardened Localhost security & automated regression locks",
+ "Kéo bản vẽ bằng chuột giữa 0ms & thu phóng mượt theo con trỏ": "0ms middle-mouse CAD panning & smooth cursor-anchored zoom",
+ "Sửa Alt + F4, tự ẩn thanh công cụ & chế độ Đa trang 4–12 trang": "Fixed Alt+F4, auto-hide tools drawer & 4–12 Multi-Page grid",
+ "Thanh công cụ ghim không che PDF, Trình chiếu (F5) & nắn thẳng vector": "Non-overlapping pinnable toolbar, Presentation (F5) & vector deskew",
+ "Bento Hub chế độ Tối, đồng bộ tiếng Việt mọi bảng mã & hàng đợi nền": "Dark-first Bento Hub, universal Vietnamese encoding sync & batch queue",
+ "Sửa chữ trực tiếp trên PDF, nén không phình tệp & vá lỗi OneDrive": "Direct PDF text editing, zero-inflation compression & OneDrive fix",
+ "Chữ ký số PAdES/PKCS#7 chuẩn Adobe & xem chuỗi chứng thư số": "Adobe-compatible PAdES/PKCS#7 signing & certificate chain viewer",
+ "Chuyển đổi AI song song, xuất gói NotebookLM & cập nhật 1-Click": "Parallel AI conversion, offline NotebookLM export & 1-Click update",
+ "Ký số USB Token VGCA / Ban Cơ yếu & in sách Booklet A4/F4": "Hardware USB Token VGCA digital signing & A4/F4 Booklet printing",
+ "Cục tẩy vân giấy OpenCV, bôi đen AES-256 & so sánh 2 PDF": "OpenCV paper-grain eraser, AES-256 true redaction & side-by-side compare",
+ "Đọc PDF đa thẻ, đệm trang giới hạn RAM & đặt mặc định Windows": "Multi-tab PDF reader, RAM-bounded page cache & Windows default app",
+ "Chuyển đổi PDF ↔ Word, Excel, PowerPoint, đóng dấu & ký tay": "Two-way PDF ↔ Word, Excel, PowerPoint conversion, stamps & hand-sign",
+ "Bộ cài Inno Setup 6, tự kiểm thử (--selftest) & GitHub Releases": "Inno Setup 6 installer, built-in --selftest & GitHub Releases",
+ "Quản lý lưới trang kéo-thả, đầu/chân trang & Watermark": "Drag-and-drop page grid manager, headers/footers & Watermark",
+ "Làm phẳng tài liệu chụp 4 góc, khử bóng & OCR Tiếng Việt": "4-corner document perspective flatten, shadow removal & Vietnamese OCR",
+ "Phát hành bản đầu tiên: đọc, chú thích & chuyển đổi PDF cơ bản": "Initial release: PDF reading, annotations & core conversions"
 }
 
 EN_PATTERNS = [
@@ -3687,5 +3736,29 @@ EN_PATTERNS = [
  [
   "Không thể tạo bản chụp an toàn để nén: {0}",
   "Could not create a safe snapshot for compression: {0}"
+ ],
+ [
+  "Phát hiện {0} Chữ ký số trong tài liệu — Nhấp chữ để xem chứng thư hoặc bấm Gỡ / Sửa CKS (giữ nguyên 100% nội dung trang)",
+  "Detected {0} Digital Signature(s) — Click label to view certificate or Unlock / Strip Sig (preserving 100% of page content)"
+ ],
+ [
+  "{0} Chữ ký số",
+  "{0} Digital Signature(s)"
+ ],
+ [
+  "{0} / {1} hoàn tất",
+  "{0} / {1} done"
+ ],
+ [
+  "{0} / {1} tệp",
+  "{0} / {1} files"
+ ],
+ [
+  "Đang xử lý {0} tệp",
+  "Processing {0} file(s)"
+ ],
+ [
+  "Đã gỡ sạch CKS ({0})",
+  "Stripped signatures ({0})"
  ]
 ]

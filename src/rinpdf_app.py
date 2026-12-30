@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
 ===============================================================================
-RinPDF Pro v5.5.3 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
+RinPDF Pro v5.6.0 — Phần Mềm Đọc, Xem Bản Vẽ CAD, Chỉnh Sửa & Chuyển Đổi PDF Toàn Diện (Liquid Glass UI)
 Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN
 Facebook: https://www.facebook.com/rinnpham.81/
 Donate Cafe: 6696669669 — MB Bank (Ngân hàng TMCP Quân Đội)
@@ -51,7 +51,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional, Tuple, Union
 
 from flask import Flask, request, jsonify, send_file, Response
 
@@ -248,7 +248,7 @@ except Exception:
 # CẤU HÌNH HỆ THỐNG, BẢN QUYỀN & NHẬT KÝ CẬP NHẬT
 # ==============================================================================
 APP_NAME = "RinPDF"
-APP_VERSION = "5.5.3 Pro"
+APP_VERSION = "5.6.0 Pro"
 COPYRIGHT_TEXT = "Copyright © Tiến Phạm - Ban QLDAĐTXDCTNN - TP.ĐN"
 FACEBOOK_URL = "https://www.facebook.com/rinnpham.81/"
 GITHUB_OWNER = "RinPT95"
@@ -288,14 +288,22 @@ DONATE_INFO = {
 
 APP_CHANGELOG = [
     {
-        "version": "v5.5.3 Pro",
-        "date": "24/12/2026",
+        "version": "v5.6.0 Pro",
+        "date": "30/12/2026",
         "badge": "Mới nhất",
         "items": [
-            "Sửa cục tẩy khi phóng to và hiển thị trang sau khi cắt lề.",
-            "Thêm tách mỗi N trang thành tệp PDF mới.",
-            "Nén PDF chạy nền, nhanh hơn 2–3 lần, hết lỗi lúc được lúc không.",
-            "Mở tệp và rê cục tẩy mượt hơn."
+            "Giao diện Liquid Glass 3D pha lê & logo RP mới đồng bộ.",
+            "Thu gọn báo chữ ký số về góc trên bên trái; thêm Gỡ CKS hàng loạt.",
+            "Tăng tốc mở tệp 2×, giảm RAM, chống treo & rút gọn lịch sử cập nhật."
+        ]
+    },
+    {
+        "version": "v5.5.3 Pro",
+        "date": "24/12/2026",
+        "badge": "Bản 5.5.3",
+        "items": [
+            "Tách mỗi N trang; nén PDF chạy nền nhanh gấp 2–3 lần.",
+            "Sửa cục tẩy khi phóng to và hiển thị sau cắt lề."
         ]
     },
     {
@@ -303,14 +311,8 @@ APP_CHANGELOG = [
         "date": "17/12/2026",
         "badge": "Bản 5.5.2",
         "items": [
-            "Sửa lỗi cắt chữ khi thu nhỏ thanh công cụ; đồng bộ Liquid Glass và phông chữ.",
-            "Sửa Cắt lề, thêm lựa chọn áp dụng cho trang hiện tại hoặc toàn bộ.",
-            "Trích xuất trang ra tệp PDF chuẩn; lưu tệp sau chỉnh sửa ổn định hơn.",
-            "In tự xoay trang scan cho vừa khổ giấy.",
-            "Sao chép, dán, nhân bản trang; thu hẹp thanh Trang thu nhỏ.",
-            "Sao chép ảnh / chữ trong PDF; sửa chữ giữ đúng font và cỡ chữ gốc.",
-            "Làm phẳng trang đúng tỷ lệ, sạch viền; giảm hiệu ứng thừa cho mượt hơn.",
-            "Bộ cài tự cài WebView2 còn thiếu; gọn hộp thoại Cập nhật và Giới thiệu."
+            "Sửa chữ giữ đúng font gốc; sao chép, dán, trích xuất & cắt lề chuẩn.",
+            "In tự xoay trang scan; bộ cài tự bổ sung WebView2."
         ]
     },
     {
@@ -318,9 +320,8 @@ APP_CHANGELOG = [
         "date": "16/12/2026",
         "badge": "Bản 5.5.1",
         "items": [
-            "Đồng bộ màu Thanh tiêu đề theo giao diện, sửa Toàn màn hình (F11), thu gọn cột Tài liệu.",
-            "Phóng to tới 2000%, thêm Trình chiếu PDF.",
-            "Hoàn thiện Nắn thẳng và Làm phẳng trang."
+            "Đồng bộ màu thanh tiêu đề Windows, F11 & phóng to vector 2000%.",
+            "Hoàn thiện Trình chiếu PDF, Nắn thẳng & Làm phẳng."
         ]
     },
     {
@@ -328,9 +329,8 @@ APP_CHANGELOG = [
         "date": "16/12/2026",
         "badge": "Bản 5.5.0",
         "items": [
-            "Giao diện Liquid Glass mới.",
-            "Logo RinPDF 3D mới, nền trong suốt.",
-            "Đồng bộ icon SVG, tách nền chữ ký / con dấu tốt hơn."
+            "Nền tảng giao diện Liquid Glass & bộ icon SVG quang học.",
+            "Tách nền chữ ký, con dấu không viền trắng."
         ]
     },
     {
@@ -338,9 +338,8 @@ APP_CHANGELOG = [
         "date": "15/12/2026",
         "badge": "Bản 5.4.3",
         "items": [
-            "Trang nét hơn ở chế độ Đa trang, So sánh và Sửa trực tiếp.",
-            "Làm mới trang ngay sau Xoay / Nắn thẳng / Làm phẳng; kéo-thả PDF toàn cửa sổ.",
-            "Hoàn thiện song ngữ Việt – Anh, tăng cường bảo mật."
+            "Hiển thị 4K sắc nét ở Đa trang & So sánh; song ngữ Việt – Anh.",
+            "Tăng cường bảo mật Localhost & khóa chống hồi quy."
         ]
     },
     {
@@ -348,9 +347,7 @@ APP_CHANGELOG = [
         "date": "14/12/2026",
         "badge": "Nâng cấp CAD",
         "items": [
-            "Kéo bản vẽ bằng chuột giữa ở mọi chế độ.",
-            "Thu phóng mượt tới 600% theo con trỏ, thêm chế độ Bản vẽ CAD.",
-            "Tự dò Python 3.11 cho tệp chạy / đóng gói 1-Click."
+            "Kéo bản vẽ bằng chuột giữa 0ms & thu phóng mượt theo con trỏ."
         ]
     },
     {
@@ -358,9 +355,7 @@ APP_CHANGELOG = [
         "date": "12/12/2026",
         "badge": "Bản vá",
         "items": [
-            "Sửa Alt + F4, tự ẩn thanh công cụ khi xem PDF.",
-            "Chế độ Đa trang 4–12 trang, Nắn thẳng / Làm phẳng từ Trang thu nhỏ.",
-            "Khôi phục đầy đủ Lịch sử cập nhật."
+            "Sửa Alt + F4, tự ẩn thanh công cụ & chế độ Đa trang 4–12 trang."
         ]
     },
     {
@@ -368,9 +363,7 @@ APP_CHANGELOG = [
         "date": "11/12/2026",
         "badge": "Nâng cấp lớn",
         "items": [
-            "Thanh công cụ ghim không che trang PDF.",
-            "Khay tiện ích, Trang chủ, chuyển ngôn ngữ và Trình chiếu (F5).",
-            "Hiển thị dung lượng KB → MB, nắn thẳng không méo chữ, in bản gốc."
+            "Thanh công cụ ghim không che PDF, Trình chiếu (F5) & nắn thẳng vector."
         ]
     },
     {
@@ -378,9 +371,7 @@ APP_CHANGELOG = [
         "date": "08/12/2026",
         "badge": "Ổn định",
         "items": [
-            "Giao diện 2026 Bento Hub, chế độ Tối.",
-            "Nhận diện tiếng Việt mọi bảng mã, cuộn mượt 60fps.",
-            "Hàng đợi xử lý nền, menu chuột phải mới."
+            "Bento Hub chế độ Tối, đồng bộ tiếng Việt mọi bảng mã & hàng đợi nền."
         ]
     },
     {
@@ -388,7 +379,7 @@ APP_CHANGELOG = [
         "date": "05/12/2026",
         "badge": "Bản vá",
         "items": [
-            "Sửa chữ trực tiếp trên PDF tự nhận diện font, kiểm tra chính tả cụm từ, nén thông minh không phình tệp & vá lỗi thư mục OneDrive (WinError 2)."
+            "Sửa chữ trực tiếp trên PDF, nén không phình tệp & vá lỗi OneDrive."
         ]
     },
     {
@@ -396,7 +387,7 @@ APP_CHANGELOG = [
         "date": "03/12/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Chuẩn hóa chữ ký số PAdES/PKCS#7 phân cấp 3 tầng /FRM tương thích 100% Adobe Acrobat / Foxit & xem chuỗi chứng thư số."
+            "Chữ ký số PAdES/PKCS#7 chuẩn Adobe & xem chuỗi chứng thư số."
         ]
     },
     {
@@ -404,7 +395,7 @@ APP_CHANGELOG = [
         "date": "02/12/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Tăng tốc chuyển đổi AI song song (gemini-3.8-flash), chế độ xuất gói tri thức NotebookLM ngoại tuyến & tự động cập nhật 1-Click từ GitHub."
+            "Chuyển đổi AI song song, xuất gói NotebookLM & cập nhật 1-Click."
         ]
     },
     {
@@ -412,7 +403,7 @@ APP_CHANGELOG = [
         "date": "01/12/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Tích hợp ký số phần cứng USB Token VGCA / Ban Cơ yếu Chính phủ (WinSCard + CryptoAPI/CNG) và in đóng sách Booklet khổ A4/F4."
+            "Ký số USB Token VGCA / Ban Cơ yếu & in sách Booklet A4/F4."
         ]
     },
     {
@@ -420,7 +411,7 @@ APP_CHANGELOG = [
         "date": "29/11/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Cục tẩy vân giấy thông minh nội suy OpenCV TELEA, bôi đen bảo mật vĩnh viễn AES-256 (True Redaction) & đối chiếu 2 tệp PDF song song."
+            "Cục tẩy vân giấy OpenCV, bôi đen AES-256 & so sánh 2 PDF."
         ]
     },
     {
@@ -428,7 +419,7 @@ APP_CHANGELOG = [
         "date": "25/11/2026",
         "badge": "Cột mốc",
         "items": [
-            "Kiến trúc đọc PDF đa thẻ (Multi-Tab), bộ đệm trang LRU giới hạn RAM, tìm kiếm toàn văn trên PDF Scan và đặt mở PDF mặc định Windows."
+            "Đọc PDF đa thẻ, đệm trang giới hạn RAM & đặt mặc định Windows."
         ]
     },
     {
@@ -436,7 +427,7 @@ APP_CHANGELOG = [
         "date": "18/11/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Chuyển đổi hai chiều PDF ↔ Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML/Markdown, đóng dấu hành chính & chữ ký tay."
+            "Chuyển đổi PDF ↔ Word, Excel, PowerPoint, đóng dấu & ký tay."
         ]
     },
     {
@@ -444,7 +435,7 @@ APP_CHANGELOG = [
         "date": "14/11/2026",
         "badge": "Phát hành GitHub",
         "items": [
-            "Chuẩn hóa bộ cài đặt tự động Windows Inno Setup 6, tự kiểm thử hệ thống (--selftest) và phát hành công khai trên GitHub Releases."
+            "Bộ cài Inno Setup 6, tự kiểm thử (--selftest) & GitHub Releases."
         ]
     },
     {
@@ -452,7 +443,7 @@ APP_CHANGELOG = [
         "date": "10/11/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Quản lý lưới trang kéo-thả trực quan (tách, gộp, chèn, trích xuất, tự xoay), đánh số đầu/chân trang & chèn Watermark bản quyền."
+            "Quản lý lưới trang kéo-thả, đầu/chân trang & Watermark."
         ]
     },
     {
@@ -460,7 +451,7 @@ APP_CHANGELOG = [
         "date": "03/11/2026",
         "badge": "Nâng cấp",
         "items": [
-            "Làm phẳng phối cảnh tài liệu chụp 4 góc, khử bóng trang scan và nhận diện văn bản OCR Tiếng Việt ngoại tuyến & AI."
+            "Làm phẳng tài liệu chụp 4 góc, khử bóng & OCR Tiếng Việt."
         ]
     },
     {
@@ -468,7 +459,7 @@ APP_CHANGELOG = [
         "date": "28/10/2026",
         "badge": "Khởi tạo",
         "items": [
-            "Phát hành bản đầu tiên: đọc, chỉnh sửa chú thích, làm phẳng trang scan và chuyển đổi PDF cơ bản."
+            "Phát hành bản đầu tiên: đọc, chú thích & chuyển đổi PDF cơ bản."
         ]
     }
 ]
@@ -7285,12 +7276,7 @@ def _err_global_handler(err):
 
 
 def _inspect_doc_session(doc_id: str, file_path: Path, orig_name: str, orig_disk_path: Optional[str] = None):
-    raw_pdf_for_sig = b""
-    try:
-        if os.path.getsize(file_path) <= 120 * 1024 * 1024:
-            raw_pdf_for_sig = Path(file_path).read_bytes()
-    except Exception:
-        raw_pdf_for_sig = b""
+    raw_pdf_for_sig: Optional[bytes] = None
 
     with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(file_path) as doc:
         if doc.needs_pass and not doc.authenticate(""):
@@ -7312,6 +7298,11 @@ def _inspect_doc_session(doc_id: str, file_path: Path, orig_name: str, orig_disk
                 for w in (page.widgets() or []):
                     forms_count += 1
                     if w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE or str(w.field_type_string).lower() == "signature":
+                        if raw_pdf_for_sig is None:
+                            try:
+                                raw_pdf_for_sig = Path(file_path).read_bytes() if os.path.getsize(file_path) <= 120 * 1024 * 1024 else b""
+                            except Exception:
+                                raw_pdf_for_sig = b""
                         signatures.append(_extract_single_widget_sig_details(doc, raw_pdf_for_sig, w, idx + 1))
             except Exception:
                 pass
@@ -7426,7 +7417,7 @@ def api_brand_logo_png():
     p = _find_brand_asset("rinpdf_logo.png")
     if p and p.exists():
         return send_file(str(p), mimetype="image/png", max_age=86400)
-    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v552.ico"
+    tmp_ico = TEMP_WORK_DIR / "rinpdf_logo_v560.ico"
     if not tmp_ico.exists():
         generate_app_icon(str(tmp_ico))
     if tmp_ico.exists() and HAS_PIL:
@@ -7500,11 +7491,15 @@ def _get_queue_snapshot() -> Dict[str, Any]:
             })
     items.sort(key=lambda x: float(x.get("created_at") or 0.0), reverse=True)
     active = [it for it in items if it["status"] in ("queued", "running")]
+    done_cnt = sum(1 for it in items if it["status"] == "done")
+    err_cnt = sum(1 for it in items if it["status"] == "error")
     avg_pct = int(round(sum(it["percent"] for it in active) / len(active))) if active else 0
     return {
         "success": True,
         "paused": paused,
         "active_count": len(active),
+        "done_count": done_cnt,
+        "error_count": err_cnt,
         "total_count": len(items),
         "overall_percent": avg_pct,
         "items": items[:24],
@@ -7592,6 +7587,20 @@ def _run_batch_queue_worker(qid: str) -> None:
                 item["percent"] = 100
                 item["stage"] = "Hoàn tất OCR Searchable PDF"
                 item["result"] = res
+        elif act == "strip_sig":
+            with BATCH_QUEUE_LOCK:
+                item["percent"] = 26
+                item["stage"] = "Đang gỡ khóa & xóa chữ ký số (giữ 100% nội dung)..."
+            base = os.path.splitext(safe_filename(fname))[0]
+            out_p = unique_output_path(f"{base} GoCKS.pdf")
+            removed_cnt = _strip_pdf_signatures_to_file(src_path, out_p, keep_visual=False)
+            res = register_result(out_p)
+            res["message"] = f"Đã gỡ {removed_cnt} chữ ký số khỏi {fname} (giữ 100% nội dung gốc)."
+            with BATCH_QUEUE_LOCK:
+                item["status"] = "done"
+                item["percent"] = 100
+                item["stage"] = f"Đã gỡ sạch CKS ({removed_cnt})" if removed_cnt else "Đã xuất bản sạch không khóa CKS"
+                item["result"] = res
         else:
             # docx | xlsx | notebooklm_md
             fmt_map = {
@@ -7609,9 +7618,11 @@ def _run_batch_queue_worker(qid: str) -> None:
                     "format": target_fmt, "filename": fname, "action_label": item.get("action_label", ""),
                     "started_at": time.time(), "cancel_ev": cancel_ev,
                 }
-            res, code = _run_export_document_core(fake_info, target_fmt, dpi=180, job_id=qid, cancel_ev=cancel_ev, use_notebook=(not has_active_gemini_key()))
-            with EXPORT_JOBS_LOCK:
-                EXPORT_JOBS.pop(qid, None)
+            try:
+                res, code = _run_export_document_core(fake_info, target_fmt, dpi=180, job_id=qid, cancel_ev=cancel_ev, use_notebook=(not has_active_gemini_key()))
+            finally:
+                with EXPORT_JOBS_LOCK:
+                    EXPORT_JOBS.pop(qid, None)
             if code != 200 or not res.get("success"):
                 raise RuntimeError(res.get("error") or "Không thể chuyển đổi tệp.")
             with BATCH_QUEUE_LOCK:
@@ -7665,6 +7676,7 @@ def api_queue_enqueue():
         "xlsx": "PDF → Excel (.XLSX)",
         "compress": "Nén PDF thông minh",
         "ocr": "AI OCR Tiếng Việt",
+        "strip_sig": "Gỡ khóa & Xóa CKS",
         "notebooklm_md": "Gói nguồn Markdown",
     }
     enqueued_ids: List[str] = []
@@ -8006,7 +8018,7 @@ def cleanup_old_update_artifacts(force_all_updates: bool = False) -> Dict[str, A
 
 def _cleanup_stale_workspace_files(max_age_sec: float = 21600.0) -> int:
     r"""Tự động dọn dẹp các tệp tạm cũ & gói cài đặt update bản trước bỏ sót trong %TEMP%\RinPDF_Workspace (giảm phình dung lượng ổ C)."""
-    keep_names = {"rinpdf_logo_v552.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
+    keep_names = {"rinpdf_logo_v560.ico", "rinpdf_instance.json", "rinpdf_crash.log", "RinPDF_AppProfile"}
     active_paths = {str(Path(v["path"]).resolve()) for v in OPEN_DOCS.values() if v.get("path")}
     now = time.time()
     removed = 0
@@ -11764,6 +11776,7 @@ def api_doc_ocr_start(doc_id):
 
     now = time.time()
     orig_fname = info["filename"]
+    _prune_stale_export_jobs()
     with EXPORT_JOBS_LOCK:
         EXPORT_JOBS[job_id] = {
             "job_id": job_id,
@@ -12757,6 +12770,7 @@ def api_doc_compress_doc(doc_id):
         snap_pdf.unlink(missing_ok=True)
         return jsonify({"success": False, "error": f"Không thể tạo bản chụp an toàn để nén: {exc}"}), 500
     now = time.time()
+    _prune_stale_export_jobs()
     with EXPORT_JOBS_LOCK:
         EXPORT_JOBS[job_id] = {
             "job_id": job_id, "doc_id": doc_id, "format": "compress", "status": "running",
@@ -12774,6 +12788,28 @@ def api_doc_compress_doc(doc_id):
 
     threading.Thread(target=_job_runner, name=f"RinCompress_{job_id[:6]}", daemon=True).start()
     return jsonify({"success": True, "job_id": job_id})
+
+
+def _prune_stale_export_jobs(max_finished: int = 128, ttl_sec: float = 1800.0) -> int:
+    """Dọn an toàn các tác vụ nền đã hoàn tất/lỗi/hủy quá hạn hoặc vượt ngưỡng bộ nhớ (không bao giờ xóa job đang running)."""
+    now = time.time()
+    removed = 0
+    with EXPORT_JOBS_LOCK:
+        terminal_ids = [
+            jid for jid, j in EXPORT_JOBS.items()
+            if j.get("status") in ("done", "error", "cancelled")
+        ]
+        for jid in list(terminal_ids):
+            jb = EXPORT_JOBS.get(jid)
+            if jb and (now - float(jb.get("updated_at") or jb.get("created_at") or now)) > ttl_sec:
+                EXPORT_JOBS.pop(jid, None)
+                terminal_ids.remove(jid)
+                removed += 1
+        while len(terminal_ids) > max_finished:
+            oldest_jid = terminal_ids.pop(0)
+            if EXPORT_JOBS.pop(oldest_jid, None) is not None:
+                removed += 1
+    return removed
 
 
 def _export_job_update(job_id: Optional[str], **fields) -> None:
@@ -14074,12 +14110,8 @@ def api_doc_export_start(doc_id):
                 "error": f"Bạn chưa nhập Gemini API Key! Hãy lấy key tại {GEMINI_AI_STUDIO_KEYS_URL} và dán vào để dùng tính năng AI."
             }), 400
 
-    # Dọn các job cũ quá 30 phút
     now = time.time()
-    with EXPORT_JOBS_LOCK:
-        stale_ids = [jid for jid, j in EXPORT_JOBS.items() if (now - float(j.get("updated_at") or now)) > 1800]
-        for jid in stale_ids:
-            EXPORT_JOBS.pop(jid, None)
+    _prune_stale_export_jobs()
 
     job_id = uuid.uuid4().hex
     cancel_ev = threading.Event()
@@ -14132,6 +14164,9 @@ def api_doc_export_start(doc_id):
                     failed_model=res_payload.get("failed_model", ""),
                     available_models=res_payload.get("available_models", []),
                 )
+        except Exception as exc:
+            _log_crash(f"EXPORT_JOB_ERROR ({job_id})", type(exc), exc, exc.__traceback__)
+            _export_job_update(job_id, status="error", stage="Chuyển đổi thất bại.", error=f"Lỗi xử lý nền: {exc}")
         finally:
             snap_pdf.unlink(missing_ok=True)
 
@@ -14695,6 +14730,100 @@ def api_doc_inpaint_erase(doc_id):
         tmp_out.unlink(missing_ok=True)
 
 
+def _strip_pdf_signatures_to_file(
+    src_path: Union[str, Path],
+    dst_path: Union[str, Path],
+    mode: str = "remove_all",
+    keep_visual: bool = False,
+    target_sig_name: str = "",
+    target_page: Optional[int] = None,
+) -> int:
+    """Gỡ khóa DocMDP/Perms/SigFlags & xóa chữ ký số sang dst_path mà bảo toàn 100% nội dung vector, chữ, ảnh & mục lục."""
+    if keep_visual and mode == "remove_all":
+        mode = "unlock_keep_visual"
+    removed_count = 0
+    tgt_pg_int = _safe_int(target_page, 0) if target_page is not None else 0
+    with fitz.open(src_path) as src:
+        saved_toc = src.get_toc()
+        saved_meta = src.metadata or {}
+
+        for p_idx, page in enumerate(src):
+            if mode == "remove_single" and tgt_pg_int > 0 and (p_idx + 1) != tgt_pg_int:
+                continue
+            sig_widgets = []
+            try:
+                for w in (page.widgets() or []):
+                    is_sig = (w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE) or (str(w.field_type_string).lower() == "signature")
+                    if not is_sig:
+                        continue
+                    if mode == "remove_single" and target_sig_name and (w.field_name or "") != target_sig_name:
+                        continue
+                    sig_widgets.append(w)
+            except Exception:
+                pass
+
+            visual_clips = []
+            if mode == "unlock_keep_visual":
+                for w in sig_widgets:
+                    try:
+                        if w.rect.width > 4 and w.rect.height > 4:
+                            pix = page.get_pixmap(dpi=220, clip=w.rect, alpha=False)
+                            visual_clips.append((fitz.Rect(w.rect), pix.tobytes("png")))
+                    except Exception:
+                        pass
+
+            for w in sig_widgets:
+                try:
+                    page.delete_widget(w)
+                    removed_count += 1
+                except Exception:
+                    pass
+
+            try:
+                for annot in list(page.annots() or []):
+                    xref = annot.xref
+                    obj_str = src.xref_object(xref) or ""
+                    if "/FT /Sig" in obj_str or "/FT/Sig" in obj_str:
+                        page.delete_annot(annot)
+                        removed_count += 1
+            except Exception:
+                pass
+
+            for rect, png_b in visual_clips:
+                page.insert_image(rect, stream=png_b, overlay=True, keep_proportion=False)
+
+        try:
+            cat = src.pdf_catalog()
+            src.xref_set_key(cat, "Perms", "null")
+            af_ref = src.xref_get_key(cat, "AcroForm")
+            if af_ref and af_ref[0] == "xref":
+                af_xref = int(af_ref[1].split()[0])
+                src.xref_set_key(af_xref, "SigFlags", "null")
+        except Exception:
+            pass
+
+        if mode in ("remove_all", "unlock_keep_visual"):
+            with fitz.open() as clean_doc:
+                clean_doc.insert_pdf(src, links=True, annots=True)
+                for cp in clean_doc:
+                    try:
+                        for w in list(cp.widgets() or []):
+                            if w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE or str(w.field_type_string).lower() == "signature":
+                                cp.delete_widget(w)
+                    except Exception:
+                        pass
+                if saved_toc:
+                    try:
+                        clean_doc.set_toc(saved_toc)
+                    except Exception:
+                        pass
+                clean_doc.set_metadata(saved_meta)
+                clean_doc.save(dst_path, garbage=4, deflate=True, clean=True)
+        else:
+            src.save(dst_path, garbage=4, deflate=True, clean=True)
+    return removed_count
+
+
 @app.route("/api/doc/<doc_id>/strip_signatures", methods=["POST"])
 def api_doc_strip_signatures(doc_id):
     """Chỉnh sửa PDF có chữ ký số & Xóa chữ ký số hoàn toàn (hoặc gỡ khóa giữ khung ảnh) mà KHÔNG làm ảnh hưởng nội dung trang & file PDF."""
@@ -14702,100 +14831,25 @@ def api_doc_strip_signatures(doc_id):
     if not info or not os.path.exists(info["path"]):
         return jsonify({"success": False, "error": "Phiên tài liệu không tồn tại."}), 404
     data = request.get_json(silent=True) or {}
-    mode = data.get("mode", "remove_all")  # remove_all | unlock_keep_visual | remove_single
-    target_sig_name = (data.get("sig_name") or "").strip()
-    target_page = data.get("page")  # 1-based optional
+    mode = str(data.get("mode") or "remove_all").strip()
+    if mode not in ("remove_all", "unlock_keep_visual", "remove_single"):
+        mode = "remove_all"
+    target_sig_name = str(data.get("sig_name") or "").strip()
+    target_page = _safe_int(data.get("page"), 0) if data.get("page") not in (None, "") else None
 
     tmp_out = TEMP_WORK_DIR / f"nosig_{uuid.uuid4().hex}.pdf"
-    removed_count = 0
     try:
-        with _RWGuard(DOC_RW_LOCK, write=False), fitz.open(info["path"]) as src:
-            saved_toc = src.get_toc()
-            saved_meta = src.metadata or {}
-
-            for p_idx, page in enumerate(src):
-                if mode == "remove_single" and target_page is not None and (p_idx + 1) != int(target_page):
-                    continue
-                sig_widgets = []
-                try:
-                    for w in (page.widgets() or []):
-                        is_sig = (w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE) or (str(w.field_type_string).lower() == "signature")
-                        if not is_sig:
-                            continue
-                        if mode == "remove_single" and target_sig_name and (w.field_name or "") != target_sig_name:
-                            continue
-                        sig_widgets.append(w)
-                except Exception:
-                    pass
-
-                # Nếu chọn giữ lại hình ảnh hiển thị khung chữ ký (chỉ gỡ khóa bảo vệ điện tử)
-                visual_clips = []
-                if mode == "unlock_keep_visual":
-                    for w in sig_widgets:
-                        try:
-                            if w.rect.width > 4 and w.rect.height > 4:
-                                pix = page.get_pixmap(dpi=220, clip=w.rect, alpha=False)
-                                visual_clips.append((fitz.Rect(w.rect), pix.tobytes("png")))
-                        except Exception:
-                            pass
-
-                for w in sig_widgets:
-                    try:
-                        page.delete_widget(w)
-                        removed_count += 1
-                    except Exception:
-                        pass
-
-                # Quét bổ sung các annotation /Sig còn sót (chữ ký số không chuẩn widget)
-                try:
-                    for annot in list(page.annots() or []):
-                        xref = annot.xref
-                        obj_str = src.xref_object(xref) or ""
-                        if "/FT /Sig" in obj_str or "/FT/Sig" in obj_str:
-                            page.delete_annot(annot)
-                            removed_count += 1
-                except Exception:
-                    pass
-
-                for rect, png_b in visual_clips:
-                    page.insert_image(rect, stream=png_b, overlay=True, keep_proportion=False)
-
-            # Gỡ sạch khóa DocMDP / Perms / SigFlags ở cấp tài liệu
-            try:
-                cat = src.pdf_catalog()
-                src.xref_set_key(cat, "Perms", "null")
-                af_ref = src.xref_get_key(cat, "AcroForm")
-                if af_ref and af_ref[0] == "xref":
-                    af_xref = int(af_ref[1].split()[0])
-                    src.xref_set_key(af_xref, "SigFlags", "null")
-            except Exception:
-                pass
-
-            # Xuất sang cấu trúc PDF sạch mới (giữ 100% nội dung vector, văn bản, ảnh, mục lục, xóa sạch incremental lock)
-            if mode in ("remove_all", "unlock_keep_visual"):
-                with fitz.open() as clean_doc:
-                    clean_doc.insert_pdf(src, links=True, annots=True)
-                    # Gỡ tiếp widget Sig nếu insert_pdf mang sang
-                    for cp in clean_doc:
-                        try:
-                            for w in list(cp.widgets() or []):
-                                if w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE or str(w.field_type_string).lower() == "signature":
-                                    cp.delete_widget(w)
-                        except Exception:
-                            pass
-                    if saved_toc:
-                        try:
-                            clean_doc.set_toc(saved_toc)
-                        except Exception:
-                            pass
-                    clean_doc.set_metadata(saved_meta)
-                    clean_doc.save(tmp_out, garbage=4, deflate=True, clean=True)
-            else:
-                src.save(tmp_out, garbage=4, deflate=True, clean=True)
+        orig_disk = info.get("orig_disk_path")
+        with _RWGuard(DOC_RW_LOCK, write=False):
+            removed_count = _strip_pdf_signatures_to_file(
+                info["path"], tmp_out, mode=mode, target_sig_name=target_sig_name, target_page=target_page
+            )
 
         _push_doc_snapshot(doc_id, "Xóa / Gỡ khóa Chữ ký số")
         _safe_replace_file(tmp_out, info["path"])
-        updated, _ = _inspect_doc_session(doc_id, Path(info["path"]), info["filename"])
+        updated, err_msg = _inspect_doc_session(doc_id, Path(info["path"]), info["filename"], orig_disk_path=orig_disk)
+        if not updated:
+            return jsonify({"success": False, "error": err_msg or "Không đọc lại được tệp PDF sau khi gỡ chữ ký số."}), 500
         if mode == "unlock_keep_visual":
             updated["message"] = "Đã gỡ khóa chữ ký số (giữ nguyên hình ảnh khung chữ ký & 100% nội dung) — sẵn sàng chỉnh sửa tự do!"
         else:
@@ -14907,15 +14961,15 @@ def api_doc_save_edits(doc_id):
 
 
 # ==============================================================================
-# GIAO DIỆN DESKTOP CHUẨN LIQUID GLASS UI — RINPDF PRO v5.5.2 (OPTICAL REFRACTIVE GLASS)
+# GIAO DIỆN DESKTOP CHUẨN PRISMATIC 3D LIQUID GLASS UI — RINPDF PRO v5.6.0
 # ==============================================================================
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="RinPDF Pro v5.5.3 — Giao diện Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
-<title>RinPDF Pro v5.5.3</title>
+<meta name="description" content="RinPDF Pro v5.6.0 — Giao diện Prismatic 3D Liquid Glass UI, Đọc & Xem Bản Vẽ CAD 2000% 120fps, Biên tập, Ký số USB Token/VGCA & Chuyển đổi PDF AI Vision chuẩn tiếng Việt.">
+<title>RinPDF Pro v5.6.0</title>
 <script>/* v5.5.2: bật hiệu ứng mở app đàn hồi Liquid Glass ngay từ khung hình đầu tiên (bỏ qua khi bật Giảm chuyển động) */try{if(localStorage.getItem("rinpdf_reduced_motion")!=="1"&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rin-app-opening");}catch(e){}</script>
 <link rel="icon" type="image/png" href="/api/brand/logo.png">
 <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
@@ -18297,6 +18351,422 @@ body.layout-side-ribbon .rb-tab.active {
   body.layout-side-ribbon .rb-tab .rb-tab-lbl { max-width: 56px; font-size: 9.6px; }
   .doc-rail { width: 44px; }
 }
+
+/* ==================== v5.6.0 — PRISMATIC 3D CRYSTAL LIQUID GLASS UI, LUMINOUS CAPSULE PILLS, OPTICAL PROGRESS RING & TOP-LEFT SIGNATURE BADGE ==================== */
+:root {
+  --r-panel: 16px;
+  --r-bento: 20px;
+  --r-modal: 22px;
+  --r-menu: 16px;
+  --r-cluster: 14px;
+  --r-item: 10px;
+  --lg-prismatic-shell-bg: rgba(244, 249, 255, 0.62);
+  --lg-prismatic-card-bg: rgba(255, 255, 255, 0.68);
+  --lg-prismatic-subcard-bg: rgba(255, 255, 255, 0.74);
+  --lg-prismatic-sheen:
+    radial-gradient(120% 95% at 0% 0%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.14) 44%, transparent 72%),
+    radial-gradient(95% 85% at 100% 100%, rgba(45, 212, 191, 0.16) 0%, rgba(56, 189, 248, 0.10) 42%, transparent 74%),
+    radial-gradient(80% 70% at 96% 8%, rgba(244, 114, 182, 0.11) 0%, transparent 65%);
+  --lg-crystal-bevel:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96),
+    inset 1.5px 0 1.5px rgba(255, 255, 255, 0.76),
+    inset 0 -1.5px 3px rgba(14, 165, 233, 0.14),
+    inset -1px 0 2px rgba(45, 212, 191, 0.12);
+  --lg-crystal-rim: rgba(255, 255, 255, 0.86);
+  --lg-crystal-rim-low: rgba(14, 116, 144, 0.16);
+  --lg-crystal-shadow:
+    0 16px 38px -10px rgba(15, 23, 42, 0.11),
+    0 4px 12px -2px rgba(2, 132, 199, 0.07);
+}
+
+body.theme-dark {
+  --lg-prismatic-shell-bg: rgba(20, 31, 52, 0.54);
+  --lg-prismatic-card-bg: rgba(24, 37, 62, 0.56);
+  --lg-prismatic-subcard-bg: rgba(30, 45, 74, 0.58);
+  --lg-prismatic-sheen:
+    radial-gradient(120% 95% at 0% 0%, rgba(255, 255, 255, 0.13) 0%, rgba(186, 230, 253, 0.04) 42%, transparent 70%),
+    radial-gradient(95% 85% at 100% 100%, rgba(45, 212, 191, 0.13) 0%, rgba(56, 189, 248, 0.09) 44%, transparent 74%),
+    radial-gradient(82% 72% at 96% 8%, rgba(251, 113, 133, 0.10) 0%, transparent 66%);
+  --lg-crystal-bevel:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.36),
+    inset 1px 0 1.5px rgba(186, 230, 253, 0.20),
+    inset 0 -1.5px 3px rgba(45, 212, 191, 0.16),
+    inset -1px 0 2.5px rgba(56, 189, 248, 0.14);
+  --lg-crystal-rim: rgba(224, 242, 254, 0.36);
+  --lg-crystal-rim-low: rgba(125, 211, 252, 0.15);
+  --lg-crystal-shadow:
+    0 18px 42px -10px rgba(2, 6, 18, 0.56),
+    0 4px 14px -2px rgba(14, 165, 233, 0.12);
+}
+
+/* 1. Molded 3D Crystal Panels & Bento Glass Slabs (Replacing flat opaque surfaces while keeping <= 2 nested backdrop-filter layers) */
+.menubar.rb-shell,
+.doc-rail,
+.nav-drawer,
+.right-thumbs-panel,
+.comments-panel,
+.statusbar,
+body.theme-dark .nav-drawer,
+body.theme-dark .right-thumbs-panel,
+body.theme-dark .comments-panel,
+body.theme-dark .statusbar {
+  border-color: var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), var(--lg-crystal-shadow);
+}
+
+.bento-card,
+.home-hero-card,
+.smart-dropzone-card,
+.home-section-box {
+  background-color: var(--lg-prismatic-card-bg);
+  background-image: var(--lg-prismatic-sheen);
+  backdrop-filter: var(--lg-blur-primary);
+  -webkit-backdrop-filter: var(--lg-blur-primary);
+  border-radius: var(--r-bento);
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), var(--lg-crystal-shadow);
+}
+
+.smart-dropzone-card {
+  border-style: solid;
+  background-image:
+    radial-gradient(88% 85% at 50% 0%, rgba(14, 165, 233, 0.18) 0%, transparent 68%),
+    var(--lg-prismatic-sheen);
+}
+
+/* Child Bento Tool Cards & Rows: Prismatic crystal slab over blurred parent (0 extra backdrop-filter cost -> 120fps) */
+.rec-card,
+.welcome-rec-item,
+.q-job-row {
+  background-color: var(--lg-prismatic-subcard-bg);
+  background-image: var(--lg-prismatic-sheen);
+  border-radius: 16px;
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), var(--shadow-xs);
+}
+.rec-card:hover {
+  border-color: rgba(56, 189, 248, 0.58);
+  border-top-color: rgba(255, 255, 255, 0.78);
+  transform: translateY(-2.5px);
+  box-shadow: var(--lg-crystal-bevel), 0 14px 30px -8px rgba(14, 165, 233, 0.28);
+}
+.rec-card.ruby-accent:hover {
+  border-color: rgba(251, 113, 133, 0.58);
+  border-top-color: rgba(255, 255, 255, 0.78);
+  box-shadow: var(--lg-crystal-bevel), 0 14px 30px -8px rgba(225, 29, 72, 0.28);
+}
+.ic3d-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(45, 212, 191, 0.12) 52%, rgba(244, 63, 94, 0.14));
+  box-shadow: var(--lg-crystal-bevel), 0 6px 14px -4px rgba(14, 165, 233, 0.22);
+}
+
+/* 2. Luminous 3D Liquid-Crystal Capsule Pills (999px radius + Specular Top Rim + Ambient Colored Under-Glow) */
+.pill-btn,
+.pinned-chip {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background-color: var(--lg-prismatic-subcard-bg);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), 0 5px 14px -4px rgba(15, 23, 42, 0.16);
+  font-weight: 600;
+}
+.pill-btn:hover,
+.pinned-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: var(--lg-crystal-bevel), 0 8px 20px -4px rgba(14, 165, 233, 0.25);
+}
+.pill-btn.ruby-cta {
+  background-color: #E11D48;
+  background-image: linear-gradient(135deg, #FB7185 0%, #E11D48 52%, #BE123C 100%);
+  color: #F8FAFC !important;
+  border-color: rgba(255, 228, 230, 0.42);
+  border-top-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.58),
+    inset 0 -2px 4px rgba(136, 19, 55, 0.38),
+    0 8px 22px -4px rgba(225, 29, 72, 0.46);
+}
+.pill-btn.ruby-cta:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.72),
+    0 11px 26px -4px rgba(244, 63, 94, 0.58);
+}
+.pill-btn.cyan-cta {
+  background-color: #0284C7;
+  background-image: linear-gradient(135deg, #22D3EE 0%, #0284C7 54%, #0D9488 100%);
+  color: #F8FAFC !important;
+  border-color: rgba(186, 230, 253, 0.45);
+  border-top-color: rgba(255, 255, 255, 0.80);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.58),
+    inset 0 -2px 4px rgba(12, 74, 110, 0.34),
+    0 8px 22px -4px rgba(14, 165, 233, 0.44);
+}
+.pill-btn.cyan-cta:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.72),
+    0 11px 26px -4px rgba(14, 165, 233, 0.56);
+}
+
+.dz-target-chip {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background-color: var(--lg-prismatic-subcard-bg);
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38);
+  font-weight: 600;
+}
+.dz-target-chip.active {
+  background-color: #0284C7;
+  background-image: linear-gradient(135deg, #0EA5E9 0%, #0284C7 58%, #0D9488 100%);
+  color: #F8FAFC !important;
+  border-color: rgba(186, 230, 253, 0.56);
+  border-top-color: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.62),
+    0 6px 16px -3px rgba(14, 165, 233, 0.45);
+}
+
+.home-sec-action {
+  border-radius: 999px;
+  padding: 5px 12px;
+  background-color: var(--lg-prismatic-subcard-bg);
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  font-weight: 600;
+}
+
+.floating-pdf-bar {
+  border-radius: 999px;
+  padding: 5px 12px;
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), var(--lg-shadow-elev);
+}
+
+/* 3. Liquid Glass Optical Progress Ring Card (Bento Queue & Workspace Telemetry) */
+.lg-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 13px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background-color: var(--lg-prismatic-subcard-bg);
+  background-image:
+    radial-gradient(95% 90% at 100% 100%, rgba(45, 212, 191, 0.16) 0%, rgba(14, 165, 233, 0.12) 45%, transparent 76%),
+    var(--lg-prismatic-sheen);
+  border: 1px solid var(--lg-crystal-rim-low);
+  border-top-color: var(--lg-crystal-rim);
+  border-left-color: var(--lg-crystal-rim);
+  box-shadow: var(--lg-crystal-bevel), var(--shadow-xs);
+}
+.lg-ring-wrap {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.lg-ring-svg {
+  width: 50px;
+  height: 50px;
+  transform: rotate(-90deg);
+}
+.lg-ring-track {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.24);
+  stroke-width: 4.5;
+}
+.lg-ring-fill {
+  fill: none;
+  stroke: url(#lgRingGrad);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms var(--lg-spring);
+}
+.lg-ring-pct {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.lg-prog-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lg-prog-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.lg-prog-title {
+  font-size: 12.4px;
+  font-weight: 750;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lg-prog-sub {
+  font-size: 11.2px;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+.lg-prog-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+.lg-prog-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0EA5E9 0%, #14B8A6 55%, #38BDF8 100%);
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.45);
+  transition: width 260ms var(--lg-spring);
+}
+
+/* 3b. High-Density Nested Context Submenu Guard (prevents Chromium backdrop-root text bleed-through & saves 1 GPU blur pass) */
+.rin-ctx-submenu {
+  background-color: rgba(244, 248, 255, 0.988);
+  background-image: var(--lg-prismatic-sheen);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--lg-crystal-bevel), var(--lg-shadow-elev);
+}
+body.theme-dark .rin-ctx-submenu {
+  background-color: rgba(15, 21, 34, 0.988);
+  background-image: var(--lg-prismatic-sheen);
+}
+
+/* 4. Compact Top-Left Digital Signature Corner Pill (#signedBanner — 0px vertical space consumed, tucked cleanly into top-left corner) */
+#signedBanner.stage-banner.sig {
+  position: sticky;
+  top: 6px;
+  left: 6px;
+  align-self: flex-start;
+  width: max-content;
+  max-width: min(370px, calc(100% - 14px));
+  min-height: 30px;
+  height: 30px;
+  margin: 0 0 -42px 4px;
+  padding: 3px 5px 3px 10px;
+  border-radius: 999px;
+  display: none;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  z-index: 28;
+  background-color: var(--lg-glass-elevated);
+  background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(14, 165, 233, 0.14) 100%);
+  backdrop-filter: var(--lg-blur-elevated);
+  -webkit-backdrop-filter: var(--lg-blur-elevated);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  border-top-color: var(--lg-rim-elev-tl);
+  border-left-color: var(--lg-rim-elev-tl);
+  box-shadow: var(--lg-crystal-bevel), 0 8px 22px -4px rgba(4, 12, 28, 0.42);
+  font-size: 11.4px;
+  font-weight: 700;
+}
+#signedBanner.stage-banner.sig.open {
+  display: inline-flex;
+}
+#signedBanner .sig-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
+  flex-shrink: 0;
+}
+#signedBannerTxt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-size: 11.4px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#signedBanner .sig-pill-act {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.48);
+  border-top-color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
+  color: #F8FAFC !important;
+  font-size: 10.8px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#signedBanner .sig-pill-act:hover {
+  filter: brightness(1.08);
+}
+#signedBanner .sig-pill-close {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#signedBanner .sig-pill-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* 5. 120FPS Rapid Scroll & Middle-Mouse CAD Pan GPU Fast-Path */
+body.is-fast-scrolling .mv-page,
+body.is-stage-panning .mv-page,
+body.is-fast-scrolling .rec-card {
+  box-shadow: none !important;
+  transition: none !important;
+}
 </style>
 </head>
 <body class="theme-dark">
@@ -18321,6 +18791,9 @@ body.layout-side-ribbon .rb-tab.active {
     </linearGradient>
     <linearGradient id="g3dSlate" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#131822"/>
+    </linearGradient>
+    <linearGradient id="lgRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/><stop offset="52%" stop-color="#14B8A6"/><stop offset="100%" stop-color="#FB7185"/>
     </linearGradient>
   </defs>
 
@@ -19380,7 +19853,7 @@ body.layout-side-ribbon .rb-tab.active {
             <div class="home-hero">
               <h1 aria-label="Chào mừng đến với RinPDF">Chào mừng đến với <span class="rin-w-cyan">Rin</span><span class="rin-w-ruby">PDF</span></h1>
               <p>Đọc đa tab siêu mượt 100x, hiển thị trọn trang A4, AI Vision OCR tự đồng bộ tiếng Việt (Unicode / TCVN3 / VNI), ký số USB Token/VGCA và nén PDF thông minh.</p>
-              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.5.3 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
+              <div class="hero-meta-line">RinPDF <span id="welcomeVerLbl">v5.6.0 Pro</span> · Tác giả <b>Tiến Phạm</b> · Ban QLDAĐTXDCTNN - TP.ĐN</div>
             </div>
           </div>
           <div class="home-banner-actions">
@@ -19418,6 +19891,7 @@ body.layout-side-ribbon .rb-tab.active {
             <button type="button" class="dz-target-chip" id="dzt_xlsx" onclick="setQuickBatchTarget('xlsx')">→ Excel</button>
             <button type="button" class="dz-target-chip" id="dzt_compress" onclick="setQuickBatchTarget('compress')">Nén PDF</button>
             <button type="button" class="dz-target-chip" id="dzt_ocr" onclick="setQuickBatchTarget('ocr')">AI OCR</button>
+            <button type="button" class="dz-target-chip" id="dzt_strip_sig" onclick="setQuickBatchTarget('strip_sig')">Gỡ CKS</button>
           </div>
         </div>
       </div>
@@ -19548,13 +20022,29 @@ body.layout-side-ribbon .rb-tab.active {
         <div class="home-section-box">
           <div class="home-sec-head" style="margin-bottom:10px;">
             <span class="home-sec-title"><svg class="ic3d" style="width:18px;height:18px;"><use href="#ic3d-queue"/></svg><span>Hàng đợi xử lý nền</span></span>
-            <div style="display:inline-flex;gap:4px;">
+            <div style="display:inline-flex;gap:5px;">
               <button class="home-sec-action" onclick="triggerBatchFilesPicker()">+ Thêm tệp</button>
               <button class="home-sec-action" onclick="controlBatchQueue('clear_done')">Dọn xong</button>
             </div>
           </div>
+          <div class="lg-progress-card" id="bentoQueueRingBar">
+            <div class="lg-ring-wrap" aria-hidden="true">
+              <svg class="lg-ring-svg" viewBox="0 0 52 52">
+                <circle class="lg-ring-track" cx="26" cy="26" r="20.5"></circle>
+                <circle class="lg-ring-fill" id="bentoRingCircle" cx="26" cy="26" r="20.5" stroke-dasharray="128.8" stroke-dashoffset="0"></circle>
+              </svg>
+              <span class="lg-ring-pct" id="bentoRingPctLbl">100%</span>
+            </div>
+            <div class="lg-prog-info">
+              <div class="lg-prog-title-row">
+                <span class="lg-prog-title" id="bentoRingTitle">Động cơ sẵn sàng</span>
+                <span class="lg-prog-sub" id="bentoRingSub">0 / 0 tệp</span>
+              </div>
+              <div class="lg-prog-bar"><div class="lg-prog-bar-fill" id="bentoRingBarFill" style="width:100%;"></div></div>
+            </div>
+          </div>
           <div id="bentoQueueBox">
-            <div class="home-empty-hint">Chưa có tiến trình nền. Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR song song không giật lag.</div>
+            <div class="home-empty-hint">Chưa có tiến trình nền. Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR / gỡ CKS song song.</div>
           </div>
         </div>
       </div>
@@ -19578,15 +20068,12 @@ body.layout-side-ribbon .rb-tab.active {
       <div class="org-grid" id="organizeGrid"></div>
     </div>
 
-    <!-- BANNER THÔNG BÁO TỆP CÓ CHỮ KÝ SỐ -->
-    <div class="stage-banner sig" id="signedBanner">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span id="signedBannerTxt">Tài liệu này đang có Chữ ký số bảo vệ.</span>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn btn-primary" style="padding:5px 11px;font-size:12px;" onclick="openStripSignatureModal()">Mở khóa &amp; Chỉnh sửa / Xóa CKS</button>
-        <button class="btn btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="document.getElementById('signedBanner').classList.remove('open')">Ẩn</button>
-      </div>
+    <!-- HUY HIỆU GỌN GÓC TRÊN BÊN TRÁI KHI PHÁT HIỆN CHỮ KÝ SỐ (0PX CHIẾM CHỖ TRANG A4) -->
+    <div class="stage-banner sig" id="signedBanner" title="Tài liệu có chữ ký số — Nhấp tên để xem chứng thư, hoặc bấm Gỡ / Sửa CKS">
+      <span class="sig-pill-dot" aria-hidden="true"></span>
+      <span id="signedBannerTxt" onclick="inspectSignaturesQuick()">🔏 Có chữ ký số</span>
+      <button type="button" class="sig-pill-act" onclick="openStripSignatureModal()" title="Mở khóa &amp; Chỉnh sửa hoặc Xóa chữ ký số mà giữ nguyên 100% nội dung trang">Gỡ / Sửa CKS</button>
+      <button type="button" class="sig-pill-close" onclick="dismissSignedBanner(event)" title="Ẩn thông báo">×</button>
     </div>
 
     <!-- BANNER CHỌN 4 GÓC LÀM PHẲNG THỦ CÔNG -->
@@ -21708,6 +22195,12 @@ function dismissOcrInlineBar() {
 }
 
 function switchDocTab(id) {
+  if (window._pageLoadAbortCtrl) {
+    try { window._pageLoadAbortCtrl.abort(); } catch (_) {}
+    window._pageLoadAbortCtrl = null;
+  }
+  window._loadPageSeq = (window._loadPageSeq || 0) + 1;
+  selectedAnnIdx = -1;
   activeDocId = id;
   renderDocTabsBar();
   closeOrganizeGrid(true);
@@ -21780,8 +22273,15 @@ function switchDocTab(id) {
   }
   renderThumbnails(); renderBookmarksPane(); renderAttachmentsPane(); renderSignaturesPane(); renderCommentsPanel();
   syncZoomSelect(st.zoom || 1.0);
-  setViewMode(st.viewMode || "continuous", true);
-  loadPage(st.currentPage);
+  const pgIdx = Math.max(0, Math.min((st.info.page_count || 1) - 1, Number(st.currentPage) || 0));
+  st.currentPage = pgIdx;
+  _suppressScrollSyncUntil = Date.now() + 380;
+  const targetMode = st.viewMode || "continuous";
+  setViewMode(targetMode, true);
+  if (st.viewMode !== "single") {
+    _syncActivePageIndicators(st, pgIdx, true);
+    _afterMainPageReady(() => { if (getDoc() === st && st.currentPage === pgIdx) _preloadHiddenEditorPageImg(st, pgIdx); });
+  }
 }
 
 function closeDocTab(id, force) {
@@ -21790,6 +22290,10 @@ function closeDocTab(id, force) {
   if (!force && hasAnyUnsavedEdits(st)) {
     openUnsavedConfirmModal(id, false);
     return;
+  }
+  if (activeDocId === id && window._pageLoadAbortCtrl) {
+    try { window._pageLoadAbortCtrl.abort(); } catch (_) {}
+    window._pageLoadAbortCtrl = null;
   }
   try { fetch(`/api/doc/${id}/close`, { method: "POST" }).catch(() => {}); } catch (e) {}
   delete docs[id];
@@ -23053,10 +23557,27 @@ async function deleteAttachment(encName) {
 function updateSignedBanner() {
   const st = getDoc();
   const bn = document.getElementById("signedBanner");
-  if (!st || !(st.info.signatures || []).length) { bn.classList.remove("open"); return; }
-  const cnt = st.info.signatures.length;
-  document.getElementById("signedBannerTxt").textContent = `🔏 Phát hiện ${cnt} Chữ ký số trong tài liệu — Bấm để Chỉnh sửa hoặc Xóa chữ ký số mà giữ nguyên 100% nội dung trang!`;
+  if (!bn) return;
+  const sigs = (st && st.info && Array.isArray(st.info.signatures)) ? st.info.signatures : [];
+  if (!st || !sigs.length || st._sigBannerDismissed) { bn.classList.remove("open"); return; }
+  const cnt = sigs.length;
+  const txtEl = document.getElementById("signedBannerTxt");
+  if (txtEl) txtEl.textContent = `🔏 ${cnt} Chữ ký số`;
+  bn.title = `Phát hiện ${cnt} Chữ ký số trong tài liệu — Nhấp chữ để xem chứng thư hoặc bấm Gỡ / Sửa CKS (giữ nguyên 100% nội dung trang)`;
   bn.classList.add("open");
+}
+
+function dismissSignedBanner(ev) {
+  if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  const st = getDoc();
+  if (st) st._sigBannerDismissed = true;
+  const bn = document.getElementById("signedBanner");
+  if (bn) bn.classList.remove("open");
+}
+
+function inspectSignaturesQuick() {
+  _setLeftToolDrawerVisible(true);
+  openNavTab("signatures");
 }
 
 function renderSignaturesPane() {
@@ -28833,7 +29354,7 @@ function _renderChangelogCardHtml(l, isLatest) {
 
 function openAboutModal() {
   const dn = sysStatus.donate || { bank: "MB Bank (Ngân hàng TMCP Quân Đội)", bank_code: "MB", account_no: "6696669669", account_name: "Tiến Phạm", note: "Ung ho cafe RinPDF" };
-  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.5.3 Pro").replace(/^[vV]\s*/, ""));
+  const verClean = _escapeHtmlSafe(String(sysStatus.version || "5.6.0 Pro").replace(/^[vV]\s*/, ""));
   const qrUrl = `https://img.vietqr.io/image/${dn.bank_code}-${dn.account_no}-compact2.png?addInfo=${encodeURIComponent(dn.note)}&accountName=${encodeURIComponent(dn.account_name)}`;
   document.getElementById("modalTitle").innerHTML = `<span>📜</span><span>Bản quyền &amp; Donate Cafe</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -28932,7 +29453,7 @@ async function checkAppUpdateSilently() {
 
 async function openUpdateModal(forceCheck) {
   stopUpdateProgressPoll();
-  const curV = (sysStatus.version || "5.5.3 Pro");
+  const curV = (sysStatus.version || "5.6.0 Pro");
   const repoUrl = (sysStatus.github_url || "https://github.com/RinPT95/RinPDF-Pro");
   document.getElementById("modalTitle").innerHTML = `<span>🔄</span><span>Cập nhật phần mềm · RinPDF Pro</span>`;
   document.getElementById("modalBody").innerHTML = `
@@ -28969,7 +29490,7 @@ async function openUpdateModal(forceCheck) {
 function renderUpdateModalContent(d, fallbackRepo) {
   const repoUrl = (d && d.repo_url) || fallbackRepo || "https://github.com/RinPT95/RinPDF-Pro";
   const relUrl = (d && d.release_url) || (repoUrl + "/releases");
-  const curV = (d && d.current_version) || (sysStatus.version || "5.5.3");
+  const curV = (d && d.current_version) || (sysStatus.version || "5.6.0");
 
   if (!d || !d.success) {
     document.getElementById("modalBody").innerHTML = `
@@ -29139,7 +29660,7 @@ async function triggerInstallDownloadedUpdate() {
 
 function openShortcutsModal() {
   const hk = Object.assign({}, DEFAULT_TOOL_SHORTCUTS, sysStatus.tool_shortcuts || {});
-  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.5.3</span>`;
+  document.getElementById("modalTitle").innerHTML = `<svg class="ic" aria-hidden="true" style="color:var(--accent-cyan-hi);"><use href="#ri-keyboard"/></svg><span>Phím tắt công cụ &amp; điều hướng RinPDF Pro v5.6.0</span>`;
   document.getElementById("modalBody").innerHTML = `
     <div class="sub-card">
       <div class="sub-title">🛠️ Phím tắt nhanh các Công cụ Biên tập (tùy chỉnh được trong Ctrl+,)</div>
@@ -29478,8 +29999,8 @@ function renderCommandPaletteList() {
     { id: "cad_zoom", label: "Chế độ Bản vẽ CAD (Lăn chuột Zoom & Kéo chuột giữa)", sub: "CAD Blueprint Pan & Zoom", run: () => toggleCadWheelZoomMode() },
     { id: "deskew", label: "Tự cân bằng / nắn thẳng trang nghiêng", sub: "Auto Deskew", run: () => openAutoDeskewModal() },
     { id: "lang", label: "Đổi ngôn ngữ giao diện Tiếng Việt / English", sub: "VI · EN", run: () => toggleUiLanguage() },
-    { id: "about", label: "Bản quyền & Donate Cafe", sub: "RinPDF Pro v5.5.3", run: () => openAboutModal() },
-    { id: "changelog", label: "Lịch sử cập nhật", sub: "RinPDF Pro v5.5.3", run: () => openChangelogModal() }
+    { id: "about", label: "Bản quyền & Donate Cafe", sub: "RinPDF Pro v5.6.0", run: () => openAboutModal() },
+    { id: "changelog", label: "Lịch sử cập nhật", sub: "RinPDF Pro v5.6.0", run: () => openChangelogModal() }
   ];
   const all = extraCmds.concat(ALL_PINNABLE_TOOLS);
   cmdFilteredItems = q ? all.filter(it => (it.label + " " + it.sub).toLowerCase().includes(q)) : all;
@@ -29514,9 +30035,10 @@ function executeCommandPaletteItem(idx) {
 let _pendingBatchPickerTarget = "docx";
 let _queuePollInFlight = false;
 let _queuePollTimer = null;
+let _lastQueueRenderSig = "";
 
 function setQuickBatchTarget(target) {
-  const valid = ["open", "docx", "xlsx", "compress", "ocr"];
+  const valid = ["open", "docx", "xlsx", "compress", "ocr", "strip_sig"];
   quickBatchTarget = valid.includes(target) ? target : "open";
   valid.forEach(k => {
     const el = document.getElementById("dzt_" + k);
@@ -29529,7 +30051,8 @@ function setQuickBatchTarget(target) {
       docx: "Chế độ chạy nền: <b>PDF → Word (.DOCX)</b> · Thả 1 hoặc nhiều tệp PDF để chuyển đổi song song không giật lag:",
       xlsx: "Chế độ chạy nền: <b>PDF → Excel (.XLSX)</b> · Thả 1 hoặc nhiều tệp PDF để trích xuất bảng số liệu:",
       compress: "Chế độ chạy nền: <b>Nén PDF thông minh</b> · Thả nhiều tệp PDF để tối ưu dung lượng hàng loạt:",
-      ocr: "Chế độ chạy nền: <b>AI OCR Tiếng Việt</b> · Thả nhiều tệp PDF Scan để tạo lớp chữ tìm kiếm:"
+      ocr: "Chế độ chạy nền: <b>AI OCR Tiếng Việt</b> · Thả nhiều tệp PDF Scan để tạo lớp chữ tìm kiếm:",
+      strip_sig: "Chế độ chạy nền: <b>Gỡ khóa &amp; Xóa CKS</b> · Thả nhiều tệp PDF có chữ ký số để mở khóa chỉnh sửa hàng loạt:"
     };
     hint.innerHTML = descMap[quickBatchTarget] || descMap.open;
   }
@@ -29649,13 +30172,15 @@ function applyQueueSnapshot(d) {
   const items = Array.isArray(d.items) ? d.items : (Array.isArray(d.jobs) ? d.jobs : []);
   const runningCnt = items.filter(x => x.status === "running").length;
   const queuedCnt = items.filter(x => x.status === "queued").length;
-  const doneCnt = items.filter(x => x.status === "done").length;
+  const doneCnt = typeof d.done_count === "number" ? d.done_count : items.filter(x => x.status === "done").length;
+  const errCnt = typeof d.error_count === "number" ? d.error_count : items.filter(x => x.status === "error").length;
   batchQueueState = {
     paused: !!d.paused,
     active_count: typeof d.active_count === "number" ? d.active_count : (runningCnt + queuedCnt),
     running_count: runningCnt,
     queued_count: queuedCnt,
     done_count: doneCnt,
+    error_count: errCnt,
     total_count: typeof d.total_count === "number" ? d.total_count : items.length,
     overall_percent: Number(d.overall_percent || 0),
     items: items,
@@ -29702,6 +30227,17 @@ function _renderSingleQueueRowHtml(it, compact) {
 function renderBatchQueueViews() {
   const items = batchQueueState.items || [];
   const activeCnt = batchQueueState.active_count || 0;
+  const totalCnt = batchQueueState.total_count || items.length;
+  const doneCnt = batchQueueState.done_count || 0;
+  const ringPct = totalCnt > 0
+    ? (activeCnt > 0
+        ? Math.max(4, Math.min(99, Math.round(batchQueueState.overall_percent || 12)))
+        : Math.max(0, Math.min(100, Math.round((doneCnt * 100) / totalCnt))))
+    : 100;
+  const curSig = `${batchQueueState.paused ? 1 : 0}|${activeCnt}|${doneCnt}|${totalCnt}|${ringPct}|` + items.slice(0, 6).map(x => `${x.job_id}:${x.status}:${x.percent}:${x.stage}`).join(";");
+  if (curSig === _lastQueueRenderSig) return;
+  _lastQueueRenderSig = curSig;
+
   const hdrBadge = document.getElementById("hdrQueueBadge");
   if (hdrBadge) {
     hdrBadge.textContent = String(activeCnt);
@@ -29709,6 +30245,25 @@ function renderBatchQueueViews() {
   }
   const sbCnt = document.getElementById("sbQueueInlineCount");
   if (sbCnt) sbCnt.textContent = activeCnt > 0 ? `(${activeCnt})` : "";
+
+  // Update Liquid Glass Optical Progress Ring Card on Bento Hub
+  const ringCirc = document.getElementById("bentoRingCircle");
+  if (ringCirc) {
+    const circum = 128.8;
+    ringCirc.style.strokeDashoffset = String(Math.round((circum * (100 - ringPct)) / 100 * 10) / 10);
+  }
+  const ringPctEl = document.getElementById("bentoRingPctLbl");
+  if (ringPctEl) ringPctEl.textContent = ringPct + "%";
+  const ringTitleEl = document.getElementById("bentoRingTitle");
+  if (ringTitleEl) {
+    ringTitleEl.textContent = activeCnt > 0
+      ? (batchQueueState.paused ? "Đã tạm dừng hàng đợi" : `Đang xử lý ${activeCnt} tệp`)
+      : (totalCnt > 0 ? (doneCnt >= totalCnt ? "Hoàn tất hàng đợi" : "Hàng đợi kết thúc") : "Động cơ sẵn sàng");
+  }
+  const ringSubEl = document.getElementById("bentoRingSub");
+  if (ringSubEl) ringSubEl.textContent = `${doneCnt} / ${totalCnt} hoàn tất`;
+  const ringBarEl = document.getElementById("bentoRingBarFill");
+  if (ringBarEl) ringBarEl.style.width = ringPct + "%";
 
   const pill = document.getElementById("tfStatusPill");
   if (pill) {
@@ -29736,7 +30291,7 @@ function renderBatchQueueViews() {
   if (bentoBox) {
     bentoBox.innerHTML = items.length
       ? items.slice(0, 5).map(it => _renderSingleQueueRowHtml(it, false)).join("")
-      : `<div class="home-empty-hint">Chưa có tiến trình nền. Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR song song không giật lag.</div>`;
+      : `<div class="home-empty-hint">Chưa có tiến trình nền. Chọn đích trên Smart Dropzone rồi thả nhiều tệp PDF để chuyển đổi / nén / OCR / gỡ CKS song song.</div>`;
   }
   const trayBox = document.getElementById("trayQueueBox");
   if (trayBox) {
@@ -29759,7 +30314,8 @@ async function pollQueueStatusOnce() {
 
 function scheduleQueuePollLoop(nextMs) {
   if (_queuePollTimer) clearTimeout(_queuePollTimer);
-  const wait = typeof nextMs === "number" ? nextMs : ((batchQueueState.active_count || 0) > 0 ? 1100 : 4200);
+  const idleWait = (typeof document !== "undefined" && document.hidden) ? 18000 : 9000;
+  const wait = typeof nextMs === "number" ? nextMs : ((batchQueueState.active_count || 0) > 0 ? 900 : idleWait);
   _queuePollTimer = setTimeout(async () => {
     await pollQueueStatusOnce();
     scheduleQueuePollLoop();
@@ -30022,7 +30578,8 @@ function openTrayContextMenu(ev) {
           { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => triggerBatchFilesPicker("docx") },
           { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => triggerBatchFilesPicker("xlsx") },
           { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => triggerBatchFilesPicker("ocr") },
-          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => triggerBatchFilesPicker("compress") }
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => triggerBatchFilesPicker("compress") },
+          { label: "Gỡ khóa & Xóa CKS", icon: "ri-shieldx", run: () => triggerBatchFilesPicker("strip_sig") }
         ]
       },
       {
@@ -30062,7 +30619,8 @@ function openPageContextMenu(ev) {
           { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => enqueueActiveDocToBatch("docx") },
           { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => enqueueActiveDocToBatch("xlsx") },
           { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => enqueueActiveDocToBatch("ocr") },
-          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueActiveDocToBatch("compress") }
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueActiveDocToBatch("compress") },
+          { label: "Gỡ khóa & Xóa CKS", icon: "ri-shieldx", run: () => enqueueActiveDocToBatch("strip_sig") }
         ]
       },
       { label: "Xoay phải trang này 90°", icon: "ri-rotr", run: () => rotateCurrentPage(90) },
@@ -30120,7 +30678,8 @@ function openRecentFileContextMenu(ev, encPath, encName) {
           { label: "PDF sang Word (.docx)", icon: "ri-word", run: () => enqueueDiskPathToBatch(encPath, "docx") },
           { label: "PDF sang Excel (.xlsx)", icon: "ri-excel", run: () => enqueueDiskPathToBatch(encPath, "xlsx") },
           { label: "AI OCR Tiếng Việt", icon: "ri-ocr", run: () => enqueueDiskPathToBatch(encPath, "ocr") },
-          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueDiskPathToBatch(encPath, "compress") }
+          { label: "Nén PDF thông minh", icon: "ri-compress", run: () => enqueueDiskPathToBatch(encPath, "compress") },
+          { label: "Gỡ khóa & Xóa CKS", icon: "ri-shieldx", run: () => enqueueDiskPathToBatch(encPath, "strip_sig") }
         ]
       },
       { sep: true },
@@ -30128,6 +30687,18 @@ function openRecentFileContextMenu(ev, encPath, encName) {
     ]
   });
 }
+
+// Global Frontend Anti-Crash Shield (swallows benign AbortError on rapid page navigation & prevents unhandled promise freezes)
+(function _initFrontendCrashShield() {
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev && ev.reason;
+    const nm = String((r && r.name) || "");
+    const msg = String((r && r.message) || r || "");
+    if (nm === "AbortError" || /aborted|AbortError/i.test(msg)) {
+      ev.preventDefault();
+    }
+  });
+})();
 
 // 120FPS Passive Fast-Scroll GPU Guard (tạm tắt hover repaint khi đang cuộn nhanh tài liệu hàng trăm trang)
 (function _initFastScrollGpuGuard() {
@@ -30174,7 +30745,7 @@ def find_free_port(start_port: int = 5181) -> int:
 def _ensure_runtime_ico_path() -> Optional[str]:
     """Tìm hoặc tự động tạo biểu tượng rinpdf_logo.ico (Logo RP 3D Crystal Squircle) để gắn lên Thanh tiêu đề, Taskbar & Khay hệ thống Windows."""
     # Dọn các tệp icon tạm bản cũ trong TEMP_WORK_DIR để tránh Windows nạp lại logo cũ
-    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico", "rinpdf_logo_v550.ico", "rinpdf_logo_v551.ico"):
+    for legacy_nm in ("rinpdf_logo.ico", "rinpdf_logo_v530.ico", "rinpdf_logo_v540.ico", "rinpdf_logo_v542.ico", "rinpdf_logo_v543.ico", "rinpdf_logo_v550.ico", "rinpdf_logo_v551.ico", "rinpdf_logo_v552.ico"):
         try:
             (TEMP_WORK_DIR / legacy_nm).unlink(missing_ok=True)
         except Exception:
@@ -30182,7 +30753,7 @@ def _ensure_runtime_ico_path() -> Optional[str]:
     asset_ico = _find_brand_asset("rinpdf_logo.ico")
     if asset_ico is not None and asset_ico.exists() and asset_ico.stat().st_size > 500:
         return str(asset_ico)
-    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v552.ico"
+    cached_ico = TEMP_WORK_DIR / "rinpdf_logo_v560.ico"
     if cached_ico.exists() and cached_ico.stat().st_size > 500:
         return str(cached_ico)
     try:
@@ -31001,8 +31572,8 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--selftest" in sys.argv:
         _SUPPRESS_RECENT_FILES = True
-        assert APP_NAME == "RinPDF" and APP_VERSION == "5.5.3 Pro", f"Version mismatch: {APP_VERSION}"
-        assert len(APP_CHANGELOG) >= 18, f"Expected full historical changelog (>=18 versions), got {len(APP_CHANGELOG)}"
+        assert APP_NAME == "RinPDF" and APP_VERSION == "5.6.0 Pro", f"Version mismatch: {APP_VERSION}"
+        assert len(APP_CHANGELOG) >= 21, f"Expected full historical changelog (>=21 versions), got {len(APP_CHANGELOG)}"
         assert GITHUB_OWNER == "RinPT95" and GITHUB_REPO == "RinPDF-Pro", "GitHub repo mismatch"
         assert "--lg-blur-primary:" in HTML_TEMPLATE and "--lg-blur-elevated:" in HTML_TEMPLATE and "--lg-refract-inset:" in HTML_TEMPLATE
         if HAS_PIL and HAS_NUMPY:
@@ -31038,10 +31609,10 @@ if __name__ == "__main__":
         assert _rank_discovered_models(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"], prefer_fast=True)[0] == "gemini-3.5-flash-lite"
         assert _is_paid_only_model_id("gemini-4-carbon") is True and _is_paid_only_model_id("gemini-4-hydrogen") is False
         _a_nm, _a_url, _, _ = _pick_best_release_asset([
-            {"name": "RinPDF_Pro_v5.5.3_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.3/RinPDF_Pro_v5.5.3_SetupPackage_Win64.zip", "size": 50000000},
-            {"name": "Setup_RinPDF_Pro_v5.5.3.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.5.3/Setup_RinPDF_Pro_v5.5.3.exe", "size": 45000000},
+            {"name": "RinPDF_Pro_v5.6.0_SetupPackage_Win64.zip", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.6.0/RinPDF_Pro_v5.6.0_SetupPackage_Win64.zip", "size": 50000000},
+            {"name": "Setup_RinPDF_Pro_v5.6.0.exe", "browser_download_url": "https://github.com/RinPT95/RinPDF-Pro/releases/download/v5.6.0/Setup_RinPDF_Pro_v5.6.0.exe", "size": 45000000},
         ])
-        assert _a_nm == "Setup_RinPDF_Pro_v5.5.3.exe" and _is_allowed_github_download_url(_a_url)
+        assert _a_nm == "Setup_RinPDF_Pro_v5.6.0.exe" and _is_allowed_github_download_url(_a_url)
         assert not _is_allowed_github_download_url("https://github.com/RinPT95/RinPDF-Pro/releases/download/../../other/evil.exe")
         assert "openUpdateModal" in HTML_TEMPLATE and "checkAppUpdateSilently" in HTML_TEMPLATE
         assert "runExclusiveAction" in HTML_TEMPLATE and "renameDocTab" in HTML_TEMPLATE
@@ -31080,10 +31651,10 @@ if __name__ == "__main__":
             q_j = tc.get("/api/queue/status").get_json()
             assert q_j and q_j.get("success") is True
             st_j = tc.get("/api/status").get_json()
-            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.5.3 Pro", f"API status version mismatch: {st_j}"
+            assert st_j and st_j.get("app") == "RinPDF" and st_j.get("version") == "5.6.0 Pro", f"API status version mismatch: {st_j}"
             assert "is_native_webview" in st_j and "native_fullscreen" in st_j
             assert len(st_j.get("engines") or {}) >= 39, f"Expected >= 39 silent background engines, got {len(st_j.get('engines') or {})}"
-            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.5.3.exe\n", "Setup_RinPDF_Pro_v5.5.3.exe") == "a"*64
+            assert _parse_sha256sums_for_asset("a"*64 + "  Setup_RinPDF_Pro_v5.6.0.exe\n", "Setup_RinPDF_Pro_v5.6.0.exe") == "a"*64
             assert _map_pdf_font_name_to_ui("ABCDEE+TimesNewRomanPS-BoldItalicMT") == ("Times New Roman", True, True)
             assert _resolve_safe_output_dir("").exists()
             assert st_j.get("aistudio_keys_url") == "https://aistudio.google.com/app/api-keys"
@@ -31191,7 +31762,7 @@ if __name__ == "__main__":
             assert _oj_ok, f"Realtime OCR job did not finish: {_oj_last}"
             for _cid in (b1["doc_id"], b2["doc_id"], b3["doc_id"]):
                 tc.post(f"/api/doc/{_cid}/close")
-        _safe_print("RINPDF v5.5.3 SELFTEST PASSED (100% OK)!")
+        _safe_print("RINPDF v5.6.0 SELFTEST PASSED (100% OK)!")
         sys.exit(0)
 
     STARTUP_PDF_PATH = _resolve_cli_pdf_arg(sys.argv[1:])

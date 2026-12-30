@@ -174,7 +174,7 @@ def lock_02_brand_author_no_pure_black_no_secrets() -> str:
 
 def lock_03_full_16_version_changelog_unclipped() -> str:
     expected_versions = [
-        "v5.5.3 Pro", "v5.5.2 Pro", "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
+        "v5.6.0 Pro", "v5.5.3 Pro", "v5.5.2 Pro", "v5.5.1 Pro", "v5.5.0 Pro", "v5.4.3 Pro", "v5.4.2 Pro", "v5.4.1 Pro", "v5.4.0 Pro",
         "v5.3.0 Pro", "v5.2.3 Pro", "v5.2.2 Pro", "v5.2.1 Pro",
         "v5.2.0 Pro", "v5.1.0 Pro", "v5.0.0 Pro", "v4.0.0 Pro",
         "v3.9.0 Pro", "v3.0.0 Pro", "v2.0.0 Pro", "v1.0.0 Pro",
@@ -184,12 +184,13 @@ def lock_03_full_16_version_changelog_unclipped() -> str:
     for entry in app_mod.APP_CHANGELOG:
         assert entry.get("date") and entry.get("badge") and entry.get("items"), f"Incomplete changelog entry: {entry}"
         assert "–" not in entry["version"] and "-" not in entry["version"], f"Merged version range forbidden: {entry['version']}"
+        assert len(entry["items"]) <= 3 and all(len(it) <= 95 for it in entry["items"]), f"Changelog entry not concise: {entry}"
 
     about_fn = _extract_js_function(app_mod.HTML_TEMPLATE, "openChangelogModal")
     assert "max-height:260px" not in about_fn, "Nested max-height:260px clipping must remain removed from openChangelogModal"
     assert "<details open" in about_fn, "Previous versions <details open> must expand by default"
     assert "_renderChangelogCardHtml" not in _extract_js_function(app_mod.HTML_TEMPLATE, "openAboutModal"), "About modal must show only copyright + Donate Cafe"
-    return f"{len(got_versions)} distinct versions unclipped"
+    return f"{len(got_versions)} distinct concise versions unclipped"
 
 
 def lock_04_frozen_python311_vcpp_and_inno_uipi() -> str:
@@ -223,7 +224,7 @@ def lock_04_frozen_python311_vcpp_and_inno_uipi() -> str:
 def lock_05_direct_open_coldstart_and_tray_logo() -> str:
     src = _read_utf8(APP_PY)
     assert "started_at" in src and "18.0" in src, "Cold-start 18s grace period missing in _try_forward_to_running_instance"
-    assert 'TEMP_WORK_DIR / "rinpdf_logo_v552.ico"' in src and '"rinpdf_logo_v552.ico"' in src, "Active icon cache filename out of sync"
+    assert 'TEMP_WORK_DIR / "rinpdf_logo_v560.ico"' in src and '"rinpdf_logo_v560.ico"' in src, "Active icon cache filename out of sync"
 
     with tempfile.TemporaryDirectory() as td:
         pdf_p = (pathlib.Path(td).resolve()) / "Ho so Ban ve (2026).PDF"
@@ -457,13 +458,13 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         must_translate.extend(entry["items"])
     must_translate.extend([
         "4 trang", "6 trang", "8 trang", "10 trang", "12 trang",
-        "20 phiên bản",
-        "Các phiên bản cập nhật trước đó (19)",
+        "21 phiên bản",
+        "Các phiên bản cập nhật trước đó (20)",
         "📐 Đã bật Chế độ Bản vẽ CAD: Lăn chuột để Zoom tại con trỏ · Nhấn giữ con lăn chuột giữa để Kéo bản vẽ!",
         "📄 Đã tắt Chế độ Bản vẽ CAD: Lăn chuột cuộn trang · Ctrl + Lăn chuột Zoom · Nhấn giữ chuột giữa để Kéo",
         "Giao diện: Dark 2026 (Đổi)",
         "Xóa sạch toàn bộ siêu dữ liệu ẩn khỏi tệp PDF này?",
-        "Phím tắt công cụ & điều hướng RinPDF Pro v5.5.3",
+        "Phím tắt công cụ & điều hướng RinPDF Pro v5.6.0",
         "Bo góc mượt Squircle",
         "Bản vẽ",
         "Thu ẩn thanh Trang thu nhỏ sang mép phải",
@@ -471,6 +472,11 @@ def lock_20_complete_bilingual_vi_en_and_changelog_i18n() -> str:
         "Tự chạy: 5s",
         "Làm phẳng trang",
         "Bật / Tắt Toàn màn hình (F11)",
+        "Gỡ CKS",
+        "Gỡ / Sửa CKS",
+        "3 Chữ ký số",
+        "2 / 5 hoàn tất",
+        "Động cơ sẵn sàng",
     ])
 
     payload_json = json.dumps({
@@ -629,7 +635,7 @@ def lock_24_cryptographic_signed_features_and_v551_upgrades() -> str:
     import sign_completed_features as sign_mod
 
     groups, count, seal_short = sign_mod.verify_manifest()
-    assert groups >= 11 and count >= 108, f"Expected >=108 signed symbols across >=11 groups, got {count}/{groups}"
+    assert groups >= 12 and count >= 120, f"Expected >=120 signed symbols across >=12 groups, got {count}/{groups}"
 
     # Mutation proof: verify_manifest MUST reject a tampered signature manifest!
     orig_data = json.loads(sign_mod.MANIFEST_PATH.read_text(encoding="utf-8-sig"))
@@ -691,10 +697,83 @@ def lock_24_cryptographic_signed_features_and_v551_upgrades() -> str:
     return f"{count} signed symbols sealed ({seal_short}) + CAD-safe flatten + 2000% clip + DWM/Fullscreen APIs"
 
 
+def lock_25_v560_prismatic_crystal_compact_sig_pill_and_crash_guards() -> str:
+    import time
+    import fitz
+
+    html = app_mod.HTML_TEMPLATE
+    for tok in (
+        "--lg-crystal-bevel:",
+        "--lg-prismatic-sheen:",
+        'id="bentoQueueRingBar"',
+        'id="dzt_strip_sig"',
+        "#signedBanner.stage-banner.sig",
+        "margin: 0 0 -42px 4px;",
+        "function dismissSignedBanner(",
+        "function inspectSignaturesQuick(",
+        "_initFrontendCrashShield",
+    ):
+        assert tok in html, f"Missing v5.6.0 Prismatic Glass / Compact Sig Pill / Crash Guard marker: {tok}"
+
+    # 1. Verify switchDocTab no longer double-calls loadPage(st.currentPage) unconditionally right after setViewMode
+    sw_fn = _extract_js_function(html, "switchDocTab")
+    assert "setViewMode(targetMode, true);" in sw_fn and "\n  loadPage(st.currentPage);\n}" not in sw_fn, (
+        "switchDocTab must not unconditionally double-render loadPage after setViewMode!"
+    )
+
+    # 2. Verify _prune_stale_export_jobs evicts expired terminal jobs while NEVER deleting active running jobs
+    run_id = f"lock25_run_{uuid.uuid4().hex[:8]}"
+    done_id = f"lock25_done_{uuid.uuid4().hex[:8]}"
+    old_ts = time.time() - 3600.0
+    try:
+        with app_mod.EXPORT_JOBS_LOCK:
+            app_mod.EXPORT_JOBS[run_id] = {"job_id": run_id, "status": "running", "created_at": old_ts, "updated_at": old_ts}
+            app_mod.EXPORT_JOBS[done_id] = {"job_id": done_id, "status": "done", "created_at": old_ts, "updated_at": old_ts}
+        app_mod._prune_stale_export_jobs(max_finished=128, ttl_sec=1800.0)
+        with app_mod.EXPORT_JOBS_LOCK:
+            assert run_id in app_mod.EXPORT_JOBS, "_prune_stale_export_jobs must NEVER evict an active 'running' job!"
+            assert done_id not in app_mod.EXPORT_JOBS, "_prune_stale_export_jobs failed to evict expired terminal job!"
+    finally:
+        with app_mod.EXPORT_JOBS_LOCK:
+            app_mod.EXPORT_JOBS.pop(run_id, None)
+            app_mod.EXPORT_JOBS.pop(done_id, None)
+
+    # 3. Verify strip_signatures preserves orig_disk_path & survives empty/non-numeric page, plus batch strip_sig helper works
+    with tempfile.TemporaryDirectory() as td:
+        p_sig = (pathlib.Path(td).resolve()) / "Signed_DocMDP.pdf"
+        d = fitz.open()
+        pg = d.new_page(width=595.28, height=841.89)
+        pg.insert_text((72, 120), "Noi dung hop dong goc can bao toan 100%", fontsize=13)
+        cat = d.pdf_catalog()
+        d.xref_set_key(cat, "Perms", "<< /DocMDP << /P 1 >> >>")
+        d.save(str(p_sig))
+        d.close()
+
+        out_batch = pathlib.Path(td) / "Batch_Unlocked.pdf"
+        app_mod._strip_pdf_signatures_to_file(p_sig, out_batch)
+        with fitz.open(out_batch) as od:
+            assert "Noi dung hop dong goc" in od[0].get_text()
+            p_val = od.xref_get_key(od.pdf_catalog(), "Perms")
+            assert not p_val or p_val[0] in ("null", "none")
+
+        with app_mod.app.test_client() as tc:
+            op = tc.post("/api/doc/open_path", json={"path": str(p_sig)}).get_json()
+            assert op.get("success") and len(op.get("signatures") or []) >= 1, op
+            did = op["doc_id"]
+            try:
+                st_res = tc.post(f"/api/doc/{did}/strip_signatures", json={"mode": "remove_single", "page": ""}).get_json()
+                assert st_res.get("success"), st_res
+                assert pathlib.Path(st_res.get("orig_disk_path") or "").resolve() == p_sig
+            finally:
+                tc.post(f"/api/doc/{did}/close")
+
+    return "Prismatic 3D Glass + 0px Top-Left Sig Pill + Batch Strip-Sig + Safe Job Pruner locked"
+
+
 LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-01 Version Parity (11 Release Targets)", lock_01_version_parity),
     ("LOCK-02 Brand, Author, Zero #000000 & Zero Secrets", lock_02_brand_author_no_pure_black_no_secrets),
-    ("LOCK-03 Complete 19-Version Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
+    ("LOCK-03 Complete 21-Version Concise Unclipped Changelog", lock_03_full_16_version_changelog_unclipped),
     ("LOCK-04 Frozen python311.dll + 5 VC++ DLLs + Inno UIPI", lock_04_frozen_python311_vcpp_and_inno_uipi),
     ("LOCK-05 Direct PDF Open, 18s Cold-Start & RGBA Logo", lock_05_direct_open_coldstart_and_tray_logo),
     ("LOCK-06 Safe Update Cleanup (%LOCALAPPDATA% Protected)", lock_06_safe_update_cleanup_preserves_local_install),
@@ -711,11 +790,12 @@ LOCKS: List[Tuple[str, Callable[[], str]]] = [
     ("LOCK-17 Auto KB->MB & Space-Clean Filenames (No '_')", lock_17_kb_to_mb_and_space_clean_filenames),
     ("LOCK-18 Smart Compression Target Bands & TOC Preservation", lock_18_smart_compression_bands_and_toc_preservation),
     ("LOCK-19 Localhost DNS-Rebinding, CSRF, Thumbprint & Zip-Slip Guard", lock_19_localhost_csrf_thumbprint_and_zip_slip_security),
-    ("LOCK-20 Complete Bilingual VI<->EN & 19-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
+    ("LOCK-20 Complete Bilingual VI<->EN & 21-Version Changelog i18n", lock_20_complete_bilingual_vi_en_and_changelog_i18n),
     ("LOCK-21 Windows .bat & PowerShell 5.1 Compatibility", lock_21_windows_bat_ps1_safety),
     ("LOCK-22 Unique DOM IDs & Embedded JS AST Syntax", lock_22_html_unique_dom_ids_and_js_syntax),
     ("LOCK-23 Liquid Glass Optical Tokens, SVG Icons & Squircle Logo", lock_23_liquid_glass_tokens_svg_icons_and_squircle_logo),
-    ("LOCK-24 Cryptographic Feature Sign-Lock (108 Symbols) & v5.5.2", lock_24_cryptographic_signed_features_and_v551_upgrades),
+    ("LOCK-24 Cryptographic Feature Sign-Lock (120 Symbols) & v5.6.0", lock_24_cryptographic_signed_features_and_v551_upgrades),
+    ("LOCK-25 Prismatic 3D Glass, Top-Left Sig Pill & Crash Guards", lock_25_v560_prismatic_crystal_compact_sig_pill_and_crash_guards),
 ]
 
 

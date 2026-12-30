@@ -167,6 +167,20 @@ SIGNED_FEATURE_GROUPS: Dict[str, List[Tuple[str, str]]] = {
         ("js", "openAboutModal"),
         ("js", "openChangelogModal"),
     ],
+    "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards": [
+        ("py", "_inspect_doc_session"),
+        ("py", "_prune_stale_export_jobs"),
+        ("py", "_strip_pdf_signatures_to_file"),
+        ("py", "api_doc_strip_signatures"),
+        ("py", "api_doc_export_start"),
+        ("js", "updateSignedBanner"),
+        ("js", "dismissSignedBanner"),
+        ("js", "inspectSignaturesQuick"),
+        ("js", "setQuickBatchTarget"),
+        ("js", "renderBatchQueueViews"),
+        ("js", "scheduleQueuePollLoop"),
+        ("asset", "assets/rinpdf_logo.svg"),
+    ],
 }
 
 

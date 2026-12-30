@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Comprehensive Unit & Integration Test Suite for RinPDF Pro v5.4.0 (2026 UI/UX & 100x Verification).
+Comprehensive Unit & Integration Test Suite for RinPDF Pro v5.6.0 (2026 Prismatic Liquid Glass UI/UX & 100x Verification).
 Compatible with both standard library `python -m unittest` (zero extra CI deps) and `pytest`.
 """
 
@@ -512,11 +512,11 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertFalse(dummy_old.exists())
         self.assertGreaterEqual(r_cln.get("removed_count", 0), 1)
 
-        # 4. v5.5.1 Liquid Glass UI, DWM TitleBar/Fullscreen, 2000% Vector ROI Zoom, 18-Version Changelog & Repo invariants
-        self.assertEqual(app_mod.APP_VERSION, "5.5.3 Pro")
+        # 4. v5.6.0 Prismatic Liquid Glass UI, DWM TitleBar/Fullscreen, 2000% Vector ROI Zoom, 21-Version Concise Changelog & Repo invariants
+        self.assertEqual(app_mod.APP_VERSION, "5.6.0 Pro")
         self.assertEqual(app_mod.GITHUB_REPO, "RinPDF-Pro")
-        self.assertEqual(len(app_mod.APP_CHANGELOG), 20)
-        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.5.3 Pro")
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 21)
+        self.assertEqual(app_mod.APP_CHANGELOG[0]["version"], "v5.6.0 Pro")
         self.assertEqual(app_mod.APP_CHANGELOG[-1]["version"], "v1.0.0 Pro")
         self.assertIn("v3.9.0 Pro", [c["version"] for c in app_mod.APP_CHANGELOG])
         html = app_mod.HTML_TEMPLATE
@@ -589,7 +589,7 @@ class RinPDF100xTestSuite(unittest.TestCase):
         self.assertIn("WindowsApps", ps_helper)
         for bat_name in ("CHAY_THU_RINPDF_1CLICK.bat", "BUILD_SETUP_1CLICK.bat", "BUILD_PORTABLE_EXE.bat"):
             bat_txt = (repo_root / bat_name).read_text(encoding="utf-8-sig")
-            self.assertIn("v5.5.3", bat_txt, msg=bat_name)
+            self.assertIn("v5.6.0", bat_txt, msg=bat_name)
             self.assertIn(r"tools\ensure_python.ps1", bat_txt, msg=bat_name)
             self.assertNotIn("where python", bat_txt, msg=bat_name)
 
@@ -865,6 +865,121 @@ class RinPDF100xTestSuite(unittest.TestCase):
         finally:
             app_mod.save_config, app_mod._SUPPRESS_RECENT_FILES = orig_save, orig_sup
             app_mod.CONFIG["recent_files"] = [x for x in app_mod.CONFIG.get("recent_files", []) if x.get("name") != "Recent Async.pdf"]
+
+    def test_12_v560_prismatic_glass_compact_sig_pill_batch_strip_and_crash_guards(self):
+        # 1. Rút gọn lịch sử cập nhật 21 phiên bản: mỗi phiên bản <= 3 đầu mục, mỗi đầu mục <= 95 ký tự
+        self.assertEqual(len(app_mod.APP_CHANGELOG), 21)
+        for entry in app_mod.APP_CHANGELOG:
+            items = entry.get("items") or []
+            self.assertTrue(1 <= len(items) <= 3, msg=f"{entry['version']} has {len(items)} items")
+            for bullet in items:
+                self.assertLessEqual(len(bullet), 95, msg=f"{entry['version']} bullet > 95 chars: {bullet}")
+
+        # 2. Prismatic 3D Crystal Liquid Glass, Optical SVG Progress Ring & Compact Top-Left Signature Pill DOM invariants
+        html = app_mod.HTML_TEMPLATE
+        for needle in (
+            "--lg-crystal-bevel:",
+            "--lg-prismatic-sheen:",
+            "#signedBanner.stage-banner.sig",
+            "margin: 0 0 -42px 4px;",
+            'id="bentoQueueRingBar"',
+            'id="bentoRingCircle"',
+            'id="dzt_strip_sig"',
+            "function dismissSignedBanner(",
+            "function inspectSignaturesQuick(",
+            "function _initFrontendCrashShield(",
+        ):
+            self.assertTrue(needle in html, msg=f"Missing in HTML_TEMPLATE: {needle}")
+        py_src = (ROOT_DIR / "src" / "rinpdf_app.py").read_text(encoding="utf-8")
+        self.assertTrue("rinpdf_logo_v560.ico" in py_src, msg="Missing rinpdf_logo_v560.ico in rinpdf_app.py")
+
+        # 3. api_doc_strip_signatures: bảo toàn orig_disk_path, xử lý an toàn page="" và giữ 100% nội dung trang
+        def _make_signed_pdf(dest_p: pathlib.Path) -> pathlib.Path:
+            doc = fitz.open()
+            for idx in (1, 2):
+                pg = doc.new_page(width=595.28, height=841.89)
+                pg.insert_text((72, 120), f"Quyet dinh so 560/QD-UBND Trang {idx} Noi dung bao toan 100%", fontsize=12)
+                if idx == 1:
+                    w = fitz.Widget()
+                    w.field_name = "RinSig_Test_1"
+                    w.field_type = fitz.PDF_WIDGET_TYPE_SIGNATURE
+                    w.rect = fitz.Rect(360, 700, 525, 780)
+                    pg.add_widget(w)
+            doc.xref_set_key(doc.pdf_catalog(), "Perms", "<</DocMDP <</Type /Sig>>>>")
+            doc.save(dest_p)
+            doc.close()
+            return dest_p
+
+        sig_pdf = _make_signed_pdf(self.tmp_path / "Ho_So_Ky_So_DocMDP.pdf")
+        r_op = self.client.post("/api/doc/open_path", json={"path": str(sig_pdf)}).get_json()
+        self.assertTrue(r_op.get("success"), msg=str(r_op))
+        did = r_op["doc_id"]
+        self.opened_doc_ids.append(did)
+        self.assertEqual(r_op.get("orig_disk_path"), str(sig_pdf))
+        self.assertGreaterEqual(len(r_op.get("signatures") or []), 1)
+
+        r_st = self.client.post(
+            f"/api/doc/{did}/strip_signatures",
+            json={"mode": "remove_all", "page": ""},
+        ).get_json()
+        self.assertTrue(r_st.get("success"), msg=str(r_st))
+        self.assertEqual(r_st.get("signatures"), [])
+        self.assertEqual(r_st.get("orig_disk_path"), str(sig_pdf))
+        with fitz.open(app_mod.OPEN_DOCS[did]["path"]) as clean_d:
+            self.assertEqual(len(clean_d), 2)
+            self.assertIn("Noi dung bao toan 100%", clean_d[0].get_text())
+            self.assertIn("Trang 2", clean_d[1].get_text())
+            self.assertEqual(sum(1 for pg in clean_d for _ in (pg.widgets() or [])), 0)
+
+        # 4. Hàng đợi xử lý hàng loạt action="strip_sig" (Gỡ khóa & Xóa CKS 1 chạm)
+        batch_sig_pdf = _make_signed_pdf(self.tmp_path / "Batch_KySo_Lock.pdf")
+        rq = self.client.post(
+            "/api/queue/enqueue",
+            json={"action": "strip_sig", "paths": [str(batch_sig_pdf)]},
+        ).get_json()
+        self.assertTrue(rq.get("enqueued_ids"), msg=str(rq))
+        qid = rq["enqueued_ids"][0]
+        q_item = {}
+        for _ in range(200):
+            q_snap = self.client.get("/api/queue/status").get_json()
+            q_item = next((it for it in (q_snap.get("items") or []) if it.get("job_id") == qid), {})
+            if q_item.get("status") in ("done", "error", "cancelled"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(q_item.get("status"), "done", msg=str(q_item))
+        saved_out = pathlib.Path(q_item.get("saved_path") or (q_item.get("result") or {}).get("saved_path") or "")
+        try:
+            self.assertTrue(saved_out.is_file(), msg=str(q_item))
+            with fitz.open(saved_out) as bdoc:
+                self.assertEqual(len(bdoc), 2)
+                self.assertIn("Noi dung bao toan 100%", bdoc[0].get_text())
+                perms = bdoc.xref_get_key(bdoc.pdf_catalog(), "Perms")
+                self.assertIn(perms[0], ("null", "none"))
+                self.assertEqual(sum(1 for pg in bdoc for _ in (pg.widgets() or [])), 0)
+        finally:
+            if saved_out.is_file():
+                saved_out.unlink(missing_ok=True)
+
+        # 5. _prune_stale_export_jobs: thu hồi job quá hạn/vượt ngưỡng mà KHÔNG BAO GIỜ xóa job đang "running"
+        old_ts = time.time() - 7200.0
+        test_jids = ["_t560_run"] + [f"_t560_done_{i}" for i in range(5)]
+        try:
+            with app_mod.EXPORT_JOBS_LOCK:
+                app_mod.EXPORT_JOBS["_t560_run"] = {"status": "running", "created_at": old_ts, "updated_at": old_ts}
+                for i in range(3):
+                    app_mod.EXPORT_JOBS[f"_t560_done_{i}"] = {"status": "done", "created_at": old_ts, "updated_at": old_ts}
+                for i in range(3, 5):
+                    app_mod.EXPORT_JOBS[f"_t560_done_{i}"] = {"status": "error", "created_at": time.time(), "updated_at": time.time()}
+            pruned = app_mod._prune_stale_export_jobs(max_finished=1, ttl_sec=60.0)
+            self.assertGreaterEqual(pruned, 4)
+            with app_mod.EXPORT_JOBS_LOCK:
+                self.assertIn("_t560_run", app_mod.EXPORT_JOBS)
+                for i in range(3):
+                    self.assertNotIn(f"_t560_done_{i}", app_mod.EXPORT_JOBS)
+        finally:
+            with app_mod.EXPORT_JOBS_LOCK:
+                for k in test_jids:
+                    app_mod.EXPORT_JOBS.pop(k, None)
 
 
 if __name__ == "__main__":

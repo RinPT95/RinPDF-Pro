@@ -1,10 +1,10 @@
 {
   "schema": "rinpdf.completed-feature-signlock.v1",
-  "signed_app_version": "5.5.3 Pro",
+  "signed_app_version": "5.6.0 Pro",
   "algorithm": "AST/JS-Canonical-SHA256 + HMAC-SHA256",
-  "group_count": 11,
-  "locked_symbol_count": 108,
-  "manifest_seal_hmac_sha256": "33830aed48bf38ee6540819f90b31a7c4d51bef40789caa0ba2f35470f837c1b",
+  "group_count": 12,
+  "locked_symbol_count": 120,
+  "manifest_seal_hmac_sha256": "7e96b1c4dbff56927b80b8a7a3d0ccd5172ce17b803481329e7686ab76e7d328",
   "records": [
     {
       "group": "01_win_dwm_titlebar_and_native_fullscreen",
@@ -115,8 +115,8 @@
       "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
       "kind": "js",
       "symbol": "switchDocTab",
-      "sha256": "50249baad5fbfd4bfad8e1fc3febd182657d3ef93eec4db06801dae8959a1258",
-      "signature_hmac_sha256": "d18f28c251098547a1543dec54fe0b32cb2cdf2ecfceb9ba43859072c9251719"
+      "sha256": "d91e3e83486b948a14124308dba2a8fda15abdffdc7c51aca1c3f6734604bdea",
+      "signature_hmac_sha256": "587d9111b56d3ede6ccc86cb037bba2a1f19760d60d406751328683c6278c5b3"
     },
     {
       "group": "03_tdi_ribbon_narrow_rail_and_right_thumbs_collapse",
@@ -367,8 +367,8 @@
       "group": "05_pro_pdf_presenter_suite_and_quick_tray",
       "kind": "js",
       "symbol": "openTrayContextMenu",
-      "sha256": "1949d2511010246d0afd8d53830a33dbdf21678e204cdc33b8751522c3e6d56a",
-      "signature_hmac_sha256": "f5c19a4af9b4938d99fa9c1154f306c3d9958e09e8737c63e588a29d4f58eb5b"
+      "sha256": "b648ace6ebe2fc5b5e175a0a88514deb8e9a92c8cf712bc34407b44b4bb34ecd",
+      "signature_hmac_sha256": "e8ba3ce51f014aab80c97e3b538b000ccfa724617dcf2e05ffaf4d52dea1d920"
     },
     {
       "group": "06_vector_deskew_005_and_cad_safe_4corner_flatten",
@@ -556,15 +556,15 @@
       "group": "08_pades_token_signing_squircle_logo_and_inpaint",
       "kind": "asset",
       "symbol": "assets/rinpdf_logo.png",
-      "sha256": "1ff227d237b283edebc745f449d221736861b5b75d1f049f55e4d0fcd2b45b74",
-      "signature_hmac_sha256": "8b1fca759228d56b69f3924a855895a66b1f15f087fb0d2c6e816b855a914ef9"
+      "sha256": "eae4a292938e34468b6d8e761b396bd41a14eadd041731628cbd25f9aa69e017",
+      "signature_hmac_sha256": "fff20acb1cf101fd3a8571cdb0cc289fd1b51a7b41f96135813e1bb811131bac"
     },
     {
       "group": "08_pades_token_signing_squircle_logo_and_inpaint",
       "kind": "asset",
       "symbol": "assets/rinpdf_logo.ico",
-      "sha256": "c4b5f37553c9073ac1c335799ed29609e490dd2bbdfff0a1fa1e8dddc06fac67",
-      "signature_hmac_sha256": "58a620574985b1adafed351cb114b1ac60319ba1589e49b15f99a2b273bf1b11"
+      "sha256": "694f93c58cdb2e8a0cb3c8f2668ac4135b8672627c55aaf2a8b01f4905057021",
+      "signature_hmac_sha256": "dc93b9cd89d08a2b1ce7002cf8261fa7b6d2335d13fa891d28ec25e14d9b063c"
     },
     {
       "group": "09_localhost_security_guards_and_alt_f4_exit",
@@ -745,15 +745,15 @@
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
       "kind": "js",
       "symbol": "renderUpdateModalContent",
-      "sha256": "109a4144880597caf1c12733140cda328a7185f305394d2c583411877666aab4",
-      "signature_hmac_sha256": "ace601f58c17b7ac5db792f1cd5e1a97ca5e8f833cfa7d5d261a278f00414dc3"
+      "sha256": "4172823e5b9265b60c815fb5d01e718d05bb10603311a4b136e625cdb7069f23",
+      "signature_hmac_sha256": "947e957298d38607bb70ccce47a772f0ab063a015f12e3edb577f89fbf6f6cf5"
     },
     {
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
       "kind": "js",
       "symbol": "openAboutModal",
-      "sha256": "ddf597fd6df9c4e8f986dec1a26de5fffae2f01e1e320a324cb84b7398c8d948",
-      "signature_hmac_sha256": "143087054f0bb533f1edd49642bf09391d5a14a88d62adbd4729f6ffe46143ae"
+      "sha256": "37050bcc7f5f6abd622c464c796b985372593face5bc773f2dee68d317c30870",
+      "signature_hmac_sha256": "83bc8c0a66b2b8bc50a6f1f7e76446833ca43c7e8413fab22d23d7c414fba0d4"
     },
     {
       "group": "11_v552_crop_extract_save_paste_print_textedit_flatten",
@@ -761,6 +761,90 @@
       "symbol": "openChangelogModal",
       "sha256": "ddce7d070f2fa447459a0e9531f89f59d0c4171f09a694072e0f2c6175951691",
       "signature_hmac_sha256": "82ddf92ba3a8aa20d22d3d40eff71aa648c95eb5c056275f66126e594e37c945"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "py",
+      "symbol": "_inspect_doc_session",
+      "sha256": "9e17823e65a15dd066711ace1503fd0b3ea82c32631079c3ccb42e99f2569474",
+      "signature_hmac_sha256": "a052a2f650a2cf42b5a782dd4f0a4f03d6c9c84e857ba7c3266454958f20081c"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "py",
+      "symbol": "_prune_stale_export_jobs",
+      "sha256": "7d8c5926db3ed582769f0450227a5a0a70767f9dd226dde6a3d5d6eb8fecc618",
+      "signature_hmac_sha256": "b968c147ef1feaddb87d46d9079ba7b956d99131ede31f43d4f9bdf6509baaff"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "py",
+      "symbol": "_strip_pdf_signatures_to_file",
+      "sha256": "685d8a5460ae0e2df7f0cc255677c403b203f247bc95546531772da0686d0aca",
+      "signature_hmac_sha256": "56980fc73940745fba6d6f9cb18479b3006c90b201f988616204fe107b410569"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "py",
+      "symbol": "api_doc_strip_signatures",
+      "sha256": "6847f5af93c5b3284b0df24be29f9bff787aa19c14496b76e0dbdd211271512d",
+      "signature_hmac_sha256": "bfdb28cacb60f76ce5c3af19c2d470f3501c6f8dd4036cf449f998ae783b738b"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "py",
+      "symbol": "api_doc_export_start",
+      "sha256": "2e7bfc5512cef97fcb669ce7a721a896884a659793e91103bdbb4e3beda09063",
+      "signature_hmac_sha256": "7c95f31035b171986c71c09f86680d441d392a46c169905cb52a65a356b6017a"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "updateSignedBanner",
+      "sha256": "2be7a7cc7a159d1815c0af15d221c6d695a70b451e630c6fcf4d3bd21db61240",
+      "signature_hmac_sha256": "4f5578e524c8c6f40f8069fdf0b7b500943e7efa7cb2716dc559bce8a6d09b48"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "dismissSignedBanner",
+      "sha256": "4fca2cd1f8b343bfedc5772c7482e703c2c0bc40e9430450bda2302875a6b5ed",
+      "signature_hmac_sha256": "53961133129efd2c29e802921daa64d9d9d81c6c65f9e89af8b87c6b2e815e47"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "inspectSignaturesQuick",
+      "sha256": "9458732abd26db322b8bb8c0921b27b0414f734a2a38bc949dcef98cbf7b3546",
+      "signature_hmac_sha256": "9f7c0ce4c1bb870eb3028acd74582fb7ff802d910b04308feddaf9c53614eeb0"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "setQuickBatchTarget",
+      "sha256": "a6c11f364d2506562082409ca1e20041b838a05d6456e42df55dcdb8f3e07330",
+      "signature_hmac_sha256": "db2df631f434ee5e469c39572eb6c6d74e3312b0ed15b0f852a5262da3a3efe7"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "renderBatchQueueViews",
+      "sha256": "3cb095337eb650241da3a71caeb2eaabc586d4cc0d84ac6240af9ad7d62c2692",
+      "signature_hmac_sha256": "de7b1e990ee309df3c79adddc3207b879d047f36f5928d4cee9b7e7a28c0ae9f"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "js",
+      "symbol": "scheduleQueuePollLoop",
+      "sha256": "d209d7b2932884427dfaf900e6acbd0c751e9663112ff1a4e803c5d904200539",
+      "signature_hmac_sha256": "957d6b629a2c38d014afdb883240ddba329bb7f8d4528a92a680321c65f91e11"
+    },
+    {
+      "group": "12_v560_prismatic_liquid_glass_compact_sig_and_crash_guards",
+      "kind": "asset",
+      "symbol": "assets/rinpdf_logo.svg",
+      "sha256": "ade8333956450cbab22a94d4b3ff10f6b0ec1173edbf6823ee070c35a2f27ce1",
+      "signature_hmac_sha256": "25dd5a4d37ba770a5c5ff525e4744d632b21b24c479f6f9c2ac2c4c6787bcd51"
     }
   ]
 }
