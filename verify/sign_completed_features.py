@@ -240,6 +240,8 @@ def _compute_current_records() -> Tuple[str, List[Dict[str, str]]]:
                 if not asset_p.is_file():
                     raise FileNotFoundError(f"Missing signed asset '{symbol}' (group {group_id})")
                 canonical_bytes = asset_p.read_bytes()
+                if asset_p.suffix.lower() in {".svg", ".xml", ".txt", ".json", ".html", ".css", ".js", ".md"}:
+                    canonical_bytes = canonical_bytes.replace(b"\r\n", b"\n")
             else:
                 raise ValueError(f"Unsupported sign-lock kind: {kind}")
 
